@@ -1,0 +1,123 @@
+-- A lexer for a small calculator, written by Scythe's generator from
+-- `Calc.scythe` into `Tokens.idl`. Run it with `idyll run` from this
+-- directory; `idyll test` runs the checks below and those in `Bare.idl`.
+
+use Scythe (token, start, stop, errorAt, Lexed, Error)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Maybe as M
+use Std.Stream as Stream
+use Std.Test (assertEq)
+use Calc.Tokens (Token, lexToken, lexTokenAll, nextToken, reachToken)
+use Calc.Bare
+
+-- Each token is printed as it is read: `lexToken` is a stream.
+main : () -> () ! Eff
+main u =
+  let input = "let rate = 2.5 * (x + 40) -- how much\n" in Stream.forEach printed (lexToken input)
+
+printed : Result Error (Lexed Token) -> () ! Eff
+printed (Ok t) = putStrLn "${token t:?}"
+printed (Err e) = putStrLn ("stopped at byte " ++ showInt (errorAt e))
+
+-- --- tests -------------------------------------------------------------------
+
+-- What a stream of tokens yields, without where each was.
+plain : Result Error (Lexed Token) -> Result Int Token
+plain (Ok l) = Ok (token l)
+plain (Err e) = Err (errorAt e)
+
+streamed : String -> Vector (Result Int Token)
+streamed input = V.map plain (Stream.toVec (lexToken input))
+
+vec : {a : Type} -> List a -> Vector a
+vec xs = V.fromList xs
+
+@test
+theTokensComeAsAStreamAndThenWhereTheyStopped : () -> () ! Test
+theTokensComeAsAStreamAndThenWhereTheyStopped u =
+  let
+    _ =
+      assertEq (streamed "x + 1") (vec #[
+        Ok (Token.Ident "x"),
+        Ok Token.Plus,
+        Ok (Token.Number "1")
+      ]) "each token in turn"
+  in assertEq (streamed "x ? 1") (vec #[
+    Ok (Token.Ident "x"),
+    Err 2
+  ]) "where it stopped, and nothing after"
+
+kept : Result Error (Lexed Token) -> Maybe Token
+kept (Ok l) = Just (token l)
+kept (Err _) = Nothing
+
+-- A consumer that stops asking stops the lexer: the `?` is never read.
+@test
+aStreamIsReadOnlyAsFarAsItIsAsked : () -> () ! Test
+aStreamIsReadOnlyAsFarAsItIsAsked u =
+  assertEq (V.map kept (Stream.take 2 (lexToken "1 2 ?"))) (vec #[
+    Just (Token.Number "1"),
+    Just (Token.Number "2")
+  ]) "two tokens, and no error"
+
+placed : Lexed Token -> (Token, Int, Int)
+placed l = (token l, start l, stop l)
+
+placedOr : Result Error (Lexed Token) -> (Token, Int, Int)
+placedOr (Ok l) = placed l
+placedOr (Err _) = (Token.Minus, 0, 0)
+
+allPlaced : Result Error (Vector (Lexed Token)) -> Vector (Token, Int, Int)
+allPlaced (Ok ts) = V.map placed ts
+allPlaced (Err _) = V.empty
+
+-- The stream and the tokens all at once are the same tokens.
+@test
+theStreamIsWhatIsLexedAllAtOnce : () -> () ! Test
+theStreamIsWhatIsLexedAllAtOnce u =
+  let
+    input = "let rate = 2.5 * (x + 40) -- how much\n"
+  in assertEq (V.map placedOr (Stream.toVec (lexToken input))) (allPlaced (lexTokenAll input)) "the same, in the same places"
+
+unwrap : Result Error (Maybe (Lexed Token)) -> Maybe (Lexed Token)
+unwrap (Ok x) = x
+unwrap (Err _) = Nothing
+
+-- `nextToken` reads one token from wherever it is asked to, past any skipped,
+-- as logos's `Lexer` does after a `bump`.
+@test
+theNextTokenIsReadFromAnyOffset : () -> () ! Test
+theNextTokenIsReadFromAnyOffset u =
+  let
+    input = "let x = 4 -- four\n  + y"
+    _ = assertEq (M.map token (unwrap (nextToken input 0))) (Just Token.Let) "the first"
+    _ =
+      assertEq (M.map placed (unwrap (nextToken input 8))) (Just (Token.Number "4", 8, 9)) "from the middle"
+    _ =
+      assertEq (M.map token (unwrap (nextToken input 9))) (Just Token.Plus) "past a comment and a line"
+  in assertEq (M.map token (unwrap (nextToken input 23))) Nothing "nothing at the end"
+
+-- `reachToken` is how far the machine reads: the longest match, or where it
+-- gave up when nothing matches, as logos spans the error it makes.
+@test
+theMachineReachesTheEndOfTheLongestMatch : () -> () ! Test
+theMachineReachesTheEndOfTheLongestMatch u =
+  let
+    _ = assertEq (reachToken "letter = 1" 0) 6 "a name, not `let`"
+    _ = assertEq (reachToken "2.5x" 0) 3 "a number with its fraction"
+    _ = assertEq (reachToken "2.x" 0) 1 "the fraction it could not finish is given back"
+  in assertEq (reachToken "?" 0) 0 "nothing at all"
+
+tokensOf : Result Error (Vector (Lexed Token)) -> Vector Token
+tokensOf (Ok ts) = V.map token ts
+tokensOf (Err _) = V.empty
+
+-- `@token` with a character of several bytes matches that character.
+@test
+aTokenOfAWideCharacterIsRead : () -> () ! Test
+aTokenOfAWideCharacterIsRead u =
+  assertEq (tokensOf (lexTokenAll "1 \u221e")) (vec #[
+    Token.Number "1",
+    Token.Infinity
+  ]) "the number, and the infinity sign"

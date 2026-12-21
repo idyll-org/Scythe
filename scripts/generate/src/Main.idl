@@ -1,0 +1,29 @@
+-- The generator step: a token declaration in a file, the Idyll module of its
+-- lexer written to another. `scripts/generate.sh` runs it with whole paths.
+
+use Scythe (generate)
+
+main : () -> () ! Eff
+main u =
+  case (arg 0, arg 1) of
+    (Just from, Just to) ->
+      case readToString from of
+        Err why -> fail2 ("cannot read " ++ from ++ ": " ++ why)
+        Ok source ->
+          case generate source of
+            Err why -> fail2 (from ++ ": " ++ why)
+            Ok out ->
+              case writeString to out of
+                Err why -> fail2 ("cannot write " ++ to ++ ": " ++ why)
+                Ok _ -> putStrLn ("wrote " ++ to)
+    _ -> fail2 "usage: generate DECLARATION OUTPUT"
+
+arg : Int -> Maybe String ! Eff
+arg i = nth i (args ())
+
+nth : Int -> List String -> Maybe String
+nth i Nil = Nothing
+nth i (x :: rest) = if i <= 0 then Just x else nth (i - 1) rest
+
+fail2 : String -> () ! Eff
+fail2 msg = let _ = putErr (msg ++ "\n") in exit 1

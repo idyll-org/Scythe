@@ -1,0 +1,211 @@
+-- The generator's tests: reading a declaration, and what is written from it.
+
+use Std.Test (assertEq, assertTrue)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.String as S
+use Std.Bool (not)
+use Scythe.Regex (Re)
+use Scythe.Regex.Re.*
+use Scythe.Automaton (compile)
+use Scythe.Lexer (quoted)
+use Scythe.Decl (TokenTree, tokenize, declaration, ctorOf, takesText, skippedIds)
+use Scythe.Decl.TokenTree.*
+use Scythe.Gen (patterns, patternOf, written, generate)
+
+vec : {a : Type} -> List a -> Vector a
+vec xs = V.fromList xs
+
+paren : List TokenTree -> TokenTree
+paren ts = Group (vec ts)
+
+-- The declaration in `Decl.idl`'s heading, as the trees it is read into.
+declared : () -> Vector TokenTree
+declared u =
+  vec #[
+    Punct "@",
+    Word "derive",
+    paren #[Word "Lexer"],
+    Punct "@",
+    Word "skip",
+    paren #[Str " +"],
+    Word "data",
+    Word "Token",
+    Punct "=",
+    Punct "@",
+    Word "token",
+    paren #[Str "+"],
+    Word "Plus",
+    Punct "|",
+    Punct "@",
+    Word "regex",
+    paren #[Str "[0-9]+"],
+    Word "Number",
+    Word "String"
+  ]
+
+declaredText : String
+declaredText =
+  "@derive(Lexer)\n@skip(\" +\")\ndata Token\n  = @token(\"+\") Plus -- the sum\n  | @regex(\"[0-9]+\") Number String\n"
+
+@test
+aDeclarationIsReadForItsNameAndVariants : () -> () ! Test
+aDeclarationIsReadForItsNameAndVariants u =
+  case declaration (declared ()) of
+    Err why -> assertTrue False why
+    Ok (name, skips, variants) ->
+      let
+        _ = assertEq name "Token" "the type's name"
+        _ = assertEq skips (vec #[" +"]) "what is skipped"
+      in assertEq (V.len variants) 2 "two variants"
+
+@test
+aVariantSaysWhatItMatchesAndWhetherItTakesTheText : () -> () ! Test
+aVariantSaysWhatItMatchesAndWhetherItTakesTheText u =
+  case declaration (declared ()) of
+    Err why -> assertTrue False why
+    Ok (_, _, variants) ->
+      let
+        plus = V.getOr V.empty variants 0
+        number = V.getOr V.empty variants 1
+        _ = assertEq (ctorOf plus) "Plus" "the first constructor"
+        _ = assertEq (ctorOf number) "Number" "the second"
+        _ = assertTrue (not (takesText plus)) "a bare variant takes nothing"
+      in assertTrue (takesText number) "one with a `String` field takes the text"
+
+@test
+aTokenIsMatchedExactly : () -> () ! Test
+aTokenIsMatchedExactly u =
+  -- `+` means a plus sign, not "one or more of what came before".
+  assertEq (quoted "a+b") "a\\+b" "the meta characters are escaped"
+
+@test
+aTokenOfACharacterOfSeveralBytesIsThatCharacter : () -> () ! Test
+aTokenOfACharacterOfSeveralBytesIsThatCharacter u =
+  -- `∞` is three bytes; each on its own is no character, and was lost.
+  let
+    _ = assertEq (quoted "\u221e") "\u221e" "the character as it is"
+  in assertEq (quoted "a\u221e+") "a\u221e\\+" "beside an escaped one"
+
+@test
+aVariantWithNoPatternIsRefused : () -> () ! Test
+aVariantWithNoPatternIsRefused u =
+  case patternOf (vec #[Word "Plus"]) of
+    Err why -> assertTrue (S.contains "says nothing about what it matches" why) why
+    Ok _ -> assertTrue False "it should have been refused"
+
+@test
+aPatternThatIsNotOneIsRefused : () -> () ! Test
+aPatternThatIsNotOneIsRefused u =
+  case patternOf (vec #[Punct "@", Word "regex", paren #[Str "[a"], Word "Bad"]) of
+    Err why -> assertTrue (S.contains "not a pattern" why) why
+    Ok _ -> assertTrue False "it should have been refused"
+
+@test
+whatIsWrittenIsWhatItRunsOn : () -> () ! Test
+whatIsWrittenIsWhatItRunsOn u =
+  case declaration (declared ()) of
+    Err why -> assertTrue False why
+    Ok (name, skips, variants) ->
+      case patterns variants skips of
+        Err why -> assertTrue False why
+        Ok res ->
+          let
+            out = written name skips variants (compile res)
+            _ = assertTrue (S.contains "lexToken input u =" out) "a function named for the type"
+            _ =
+              assertTrue (S.contains "scytheTokenS0 " out and S.contains "scytheTokenClasses : String" out) "a function per state, and a packed table"
+            _ = assertTrue (S.contains "Token.Plus" out) "a constructor with no text"
+          in assertTrue (S.contains "(Token.Number (stringSlice input at upto))" out) "and one with it"
+
+starOf : Int -> (Int, Re)
+starOf b = (b - 97, Star (Lit b))
+
+-- Nine patterns that each stay put on their own letter: nine looping states,
+-- so the ninth's bit is in a second table, 256 bytes along.
+@test
+moreLoopsThanOneTableHoldsSpillIntoTheNext : () -> () ! Test
+moreLoopsThanOneTableHoldsSpillIntoTheNext u =
+  let
+    d = compile (V.map starOf (V.range 97 106))
+    out = written "L" V.empty V.empty d
+    _ = assertTrue (S.contains "stringByteAt l (0 + b)" out) "the first table"
+  in assertTrue (S.contains "stringByteAt l (256 + b)" out) "and the second"
+
+litOf : Int -> (Int, Re)
+litOf b = (b - 1, Lit b)
+
+-- 127 bytes told apart make 128 classes, which do not fit a byte of a string
+-- below 128: the class table is written as numbers instead.
+@test
+tooManyClassesForAByteAreKeptAsNumbers : () -> () ! Test
+tooManyClassesForAByteAreKeptAsNumbers u =
+  let
+    d = compile (V.map litOf (V.range 1 128))
+    out = written "W" V.empty V.empty d
+    _ = assertTrue (S.contains "scytheWClasses = Scythe.Automaton.readInts" out) "read as numbers"
+  in assertTrue (S.contains "arrayGetOr 0 c b" out) "and looked up in an array"
+
+@test
+aFewClassesArePackedIntoAString : () -> () ! Test
+aFewClassesArePackedIntoAString u =
+  let
+    d = compile (vec #[(0, Lit 97), (1, Lit 98)])
+    out = written "P" V.empty V.empty d
+    _ = assertTrue (S.contains "scythePClasses : String" out) "packed"
+  in assertTrue (S.contains "stringByteAt c b" out) "and read a byte at a time"
+
+@test
+aVariantWrittenSkipIsMatchedAndLeftOut : () -> () ! Test
+aVariantWrittenSkipIsMatchedAndLeftOut u =
+  let
+    space =
+      vec #[Punct "@", Word "regex", paren #[Str "[ ]+"], Punct "@", Word "skip", Word "Space"]
+    plus = vec #[Punct "@", Word "token", paren #[Str "+"], Word "Plus"]
+    kept = vec #[Punct "@", Word "regex", paren #[Str "[ ]+"], Word "Space"]
+    _ = assertEq (skippedIds (vec #[space, plus])) (vec #[0]) "the one written `@skip`"
+    _ = assertEq (skippedIds (vec #[kept, plus])) V.empty "whitespace without it is a token"
+  in assertEq (ctorOf space) "Space" "`skip` is not taken for the constructor"
+
+-- --- what the port adds: the declaration as text --------------------------------
+
+@test
+aDeclarationIsReadFromItsText : () -> () ! Test
+aDeclarationIsReadFromItsText u =
+  let
+    _ =
+      assertEq (tokenize declaredText) (Ok (declared ())) "the same trees, the comment passed over"
+    _ =
+      assertEq (tokenize "@token(\"\\\\\") @regex(\"\\u{221e}\\x41\")") (Ok (vec #[
+        Punct "@",
+        Word "token",
+        paren #[Str "\\"],
+        Punct "@",
+        Word "regex",
+        paren #[Str "\u221eA"]
+      ])) "escapes"
+  in assertTrue (isErr (tokenize "@token(\"+\"")) "an unclosed group"
+
+isErr : {a b : Type} -> Result a b -> Bool
+isErr (Err _) = True
+isErr (Ok _) = False
+
+@test
+aModuleIsGeneratedFromADeclaration : () -> () ! Test
+aModuleIsGeneratedFromADeclaration u =
+  case generate declaredText of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ =
+          assertTrue (S.contains "data Token\n  = Plus\n  | Number String\n" out) "the type, without its attributes"
+        _ = assertTrue (S.contains "@derive(PartialEq, Debug)" out) "comparable and printable"
+      in assertTrue (S.contains "lexTokenAll : String -> Result Error (Vector (Lexed Token))" out) "and its lexer"
+
+@test
+whatIsWrongWithADeclarationIsSaid : () -> () ! Test
+whatIsWrongWithADeclarationIsSaid u =
+  let
+    _ =
+      assertEq (generate "@token(\"+\") Plus") (Err "there is no `data` here for a lexer to be made from") "no type"
+  in assertTrue (isErr (generate "data T = @regex(\"[a\") A")) "a bad pattern"

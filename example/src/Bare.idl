@@ -1,0 +1,40 @@
+-- A lexer generated into a module of its own (`Words.idl`, from
+-- `Bare.scythe`), used from one that brings in nothing of Scythe's but what
+-- it reads off the tokens.
+--
+-- What the generator writes names Scythe's helpers itself, so it does not
+-- lean on what the module it is used from happens to import.
+
+use Scythe (token, errorAt, Lexed, Error)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Test (assertEq)
+use Calc.Words (Word, lexWordAll)
+
+kinds : String -> Result Int (Vector Word)
+kinds input =
+  case lexWordAll input of
+    Ok ts -> Ok (V.map token ts)
+    Err e -> Err (errorAt e)
+
+@test
+aLexerIsGeneratedWithOnlyItsModuleInScope : () -> () ! Test
+aLexerIsGeneratedWithOnlyItsModuleInScope u =
+  assertEq (kinds " \n\t\r\r12") (Ok (V.fromList #[
+    Word.Whitespace,
+    Word.Num
+  ])) "the space, then the number"
+
+-- A pattern is a sequence unless it is written as a class: `" \n\t\r*"` is a
+-- space, a newline and a tab, then any number of `\r`. One space on its own is
+-- not that, and the lexer stops there. `[ \n\t\r]*` is the class.
+@test
+aPatternIsASequenceUnlessItIsAClass : () -> () ! Test
+aPatternIsASequenceUnlessItIsAClass u =
+  assertEq (kinds "1 2") (Err 1) "a lone space is not the whitespace pattern"
+
+-- A token and where it was can be made by hand, as a lexer that reads part of
+-- its input itself (a string with holes, say) makes them.
+@test
+aLexedIsMadeByHand : () -> () ! Test
+aLexedIsMadeByHand u = assertEq (token (Lexed Word.Num 0 2)) Word.Num "what it was made of"

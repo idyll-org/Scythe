@@ -1,0 +1,18 @@
+-- The same grammar with nothing carrying its text, which is how logos lexes
+-- unless a callback asks for the slice. Kept apart so the cost of cutting the
+-- text out is visible rather than buried. `src/Kinds.idl` is written from
+-- this by `../scripts/generate.sh Kind.scythe src/Kinds.idl`.
+@derive(Lexer)
+@skip("[ \t\r\n]+")
+@skip("--[^\n]*")
+@pub data Kind
+  = @token("+") KPlus
+  | @token("-") KMinus
+  | @token("*") KStar
+  | @token("/") KSlash
+  | @token("=") KEquals
+  | @token("(") KLParen
+  | @token(")") KRParen
+  | @token("let") KLet
+  | @regex("[0-9]+(\\.[0-9]+)?") KNumber
+  | @regex("[a-zA-Z_][a-zA-Z0-9_]*") KIdent

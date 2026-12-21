@@ -1,0 +1,47 @@
+# What `main` has to pass: the package's tests, and the example's (a lexer
+# written by the generator), on each of Idyll's runtimes, Glade (the default)
+# and Silo (`--release`), and the formatter with nothing to change.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Idyll
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/idyll-org/Idyll/master/scripts/install.sh | sh
+          echo "$HOME/.idyll/bin" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: idyll --version
+
+      - name: Format
+        run: idyll fmt --check src
+
+      - name: Test (Glade)
+        run: idyll test
+      - name: Test (Silo)
+        run: idyll test --release
+
+      - name: Example (Glade)
+        run: cd example && idyll test
+      - name: Example (Silo)
+        run: cd example && idyll test --release

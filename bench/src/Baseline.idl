@@ -1,0 +1,327 @@
+-- The lexer as it was before the optimisations, kept so the difference can be
+-- measured rather than asserted.
+--
+-- This is the original engine, as it was except for its name: the subset
+-- construction with no pruning and no merging, a table of byte ranges per
+-- state searched linearly on every byte, and an input turned into a persistent
+-- vector so that reading one byte walks a tree. `Scythe.Automaton` is what it
+-- became; `bench` runs the two over the same bytes.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Collections.HashMap as M
+use Std.Collections.HashMap (HashMap)
+use Std.String as S
+use Std.Sort (sort, sortOn)
+use Std.Bool (not)
+use Std.Bytes (stringToBytes)
+use Scythe.Regex (Re, parse)
+use Scythe.Regex.Re.*
+
+-- A nondeterministic automaton: for each state, the byte ranges it moves on
+-- and the states it reaches without reading anything.
+@pub
+data ONfa = ONfa (Vector (Vector (Int, Int, Int))) (Vector (Vector Int))
+
+-- A machine to walk: for each state the ranges it moves on, and what each
+-- state accepts -- a token's number, or -1 for a state that accepts nothing.
+@pub
+data ODfa = ODfa (Vector (Vector (Int, Int, Int))) (Vector Int)
+
+@pub
+dfaMoves : ODfa -> Vector (Vector (Int, Int, Int))
+dfaMoves (ODfa moves _) = moves
+
+@pub
+dfaAccepts : ODfa -> Vector Int
+dfaAccepts (ODfa _ accepts) = accepts
+
+-- --- building the nondeterministic one ----------------------------------------
+
+nfaMoves : ONfa -> Vector (Vector (Int, Int, Int))
+nfaMoves (ONfa moves _) = moves
+
+nfaEps : ONfa -> Vector (Vector Int)
+nfaEps (ONfa _ eps) = eps
+
+fresh : ONfa -> (ONfa, Int)
+fresh (ONfa moves eps) = (ONfa (V.pushBack moves V.empty) (V.pushBack eps V.empty), V.len moves)
+
+addMove : ONfa -> Int -> Int -> Int -> Int -> ONfa
+addMove (ONfa moves eps) from lo hi to =
+  ONfa (V.updateAt moves from (\ms -> V.pushBack ms (lo, hi, to))) eps
+
+addEps : ONfa -> Int -> Int -> ONfa
+addEps (ONfa moves eps) from to = ONfa moves (V.updateAt eps from (\es -> V.pushBack es to))
+
+-- Everything `re` matches, as states leading out of `from`. Answers the
+-- machine and the state it ends in.
+@terminating
+build : ONfa -> Int -> Re -> (ONfa, Int)
+build n from re =
+  case re of
+    Empty -> (n, from)
+    Lit b -> case fresh n of (n1, to) -> (addMove n1 from b b to, to)
+    Class negated ranges ->
+      case fresh n of
+        (n1, to) ->
+          let
+            rs = if negated then complement ranges else ranges
+          in (V.foldl (moveRange from to) n1 rs, to)
+    Cat rs -> V.foldl buildStep (n, from) rs
+    Alt rs -> case fresh n of (n1, out) -> (V.foldl (buildBranch from out) n1 rs, out)
+    Star r ->
+      -- One state that is both the way in and the way out, so it accepts nothing
+      -- as readily as it accepts many.
+      case fresh n of
+        (n1, loop) ->
+          case build (addEps n1 from loop) loop r of (n3, ended) -> (addEps n3 ended loop, loop)
+
+moveRange : Int -> Int -> ONfa -> (Int, Int) -> ONfa
+moveRange from to m (lo, hi) = addMove m from lo hi to
+
+@terminating
+buildStep : (ONfa, Int) -> Re -> (ONfa, Int)
+buildStep (m, at) r = build m at r
+
+@terminating
+buildBranch : Int -> Int -> ONfa -> Re -> ONfa
+buildBranch from out m r =
+  case fresh m of
+    (m1, entry) -> case build (addEps m1 from entry) entry r of (m3, ended) -> addEps m3 ended out
+
+-- The ranges 0..255 leaves out.
+@pub
+complement : Vector (Int, Int) -> Vector (Int, Int)
+complement ranges = gaps (sortOn lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
+
+lowOf : (Int, Int) -> Int
+lowOf (lo, _) = lo
+
+gaps : List (Int, Int) -> Int -> Vector (Int, Int) -> Vector (Int, Int)
+gaps Nil at sofar = if at <= 255 then V.pushBack sofar (at, 255) else sofar
+gaps ((lo, hi) :: rest) at sofar =
+  let
+    kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
+  in gaps rest (if hi + 1 > at then hi + 1 else at) kept
+
+-- --- making it deterministic ---------------------------------------------------
+
+-- The states reachable from `states` without reading anything, themselves
+-- included.
+closure : ONfa -> Vector Int -> Vector Int
+closure n states = closureOf n (V.toList states) states
+
+@terminating
+closureOf : ONfa -> List Int -> Vector Int -> Vector Int
+closureOf n Nil seen = seen
+closureOf n (s :: rest) seen =
+  let
+    next = V.getOr V.empty (nfaEps n) s
+    unseen = V.filter (\t -> not (V.elem t seen)) next
+  in closureOf n (V.toList (V.append (V.fromList rest) unseen)) (V.append seen unseen)
+
+-- Where `states` go on reading a byte in `lo..hi`.
+step : ONfa -> Vector Int -> Int -> Int -> Vector Int
+step n states lo hi =
+  V.foldl (\acc s -> V.foldl (stepMove lo hi) acc (V.getOr V.empty (nfaMoves n) s)) V.empty states
+
+stepMove : Int -> Int -> Vector Int -> (Int, Int, Int) -> Vector Int
+stepMove lo hi inner (mlo, mhi, to) =
+  if mlo <= lo and hi <= mhi and not (V.elem to inner) then V.pushBack inner to else inner
+
+sortVec : Vector Int -> Vector Int
+sortVec v = V.fromList (sort (V.toList v))
+
+-- Every byte where a range begins or ends: the alphabet, in as few pieces as
+-- the patterns can tell apart.
+alphabet : ONfa -> Vector (Int, Int)
+alphabet n =
+  let
+    edges = V.foldl (\acc ms -> V.foldl edgePoints acc ms) (V.singleton 0) (nfaMoves n)
+    points = sortVec (V.filter (\p -> p <= 255) edges)
+  in intervals (V.toList (dedup points)) V.empty
+
+edgePoints : Vector Int -> (Int, Int, Int) -> Vector Int
+edgePoints inner (lo, hi, _) = V.pushBack (V.pushBack inner lo) (hi + 1)
+
+dedup : Vector Int -> Vector Int
+dedup v = V.foldl (\acc x -> if V.elem x acc then acc else V.pushBack acc x) V.empty v
+
+intervals : List Int -> Vector (Int, Int) -> Vector (Int, Int)
+intervals Nil sofar = sofar
+intervals (p :: rest) sofar =
+  let hi = nextBound rest in intervals rest (if p <= hi then V.pushBack sofar (p, hi) else sofar)
+
+nextBound : List Int -> Int
+nextBound Nil = 255
+nextBound (q :: _) = q - 1
+
+-- The machine `patterns` make, with each state saying which token it accepts.
+--
+-- `patterns` is a token's number and its pattern, in the order they were
+-- declared: where two of them match the same text, the earlier one wins, which
+-- is the rule logos follows and the one that lets a keyword beat an identifier.
+@pub
+oldCompile : Vector (Int, Re) -> ODfa
+oldCompile patterns =
+  let
+    start = ONfa (V.singleton V.empty) (V.singleton V.empty)
+  in case V.foldl addPattern (start, V.empty) patterns of (n, ends) -> subset n ends
+
+addPattern : (ONfa, Vector (Int, Int)) -> (Int, Re) -> (ONfa, Vector (Int, Int))
+addPattern (m, es) (id, re) =
+  case fresh m of
+    (m1, entry) ->
+      case build (addEps m1 0 entry) entry re of (m3, ended) -> (m3, V.pushBack es (ended, id))
+
+subset : ONfa -> Vector (Int, Int) -> ODfa
+subset n ends =
+  let
+    letters = alphabet n
+    first = sortVec (closure n (V.singleton 0))
+  in explore n ends letters (first :: Nil) (M.insert (key first) 0 M.empty) V.empty V.empty
+
+-- One state of the machine at a time, adding whatever it leads to.
+@terminating
+explore
+   : ONfa
+  -> Vector (Int, Int)
+  -> Vector (Int, Int)
+  -> List (Vector Int)
+  -> HashMap String Int
+  -> Vector (Vector (Int, Int, Int))
+  -> Vector Int
+  -> ODfa
+explore n ends letters Nil seen moves accepts = ODfa moves accepts
+explore n ends letters (states :: rest) seen moves accepts =
+  case V.foldl (exploreLetter n states) (V.empty, V.fromList rest, seen) letters of
+    (rows, todo1, seen1) ->
+      explore n ends letters (V.toList todo1) seen1 (V.pushBack moves rows) (V.pushBack accepts (accepting ends states))
+
+exploreLetter
+   : ONfa
+  -> Vector Int
+  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int)
+  -> (Int, Int)
+  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int)
+exploreLetter n states (rs, queue, known) (lo, hi) =
+  let
+    to = sortVec (closure n (step n states lo hi))
+  in if V.isEmpty to
+    then (rs, queue, known)
+    else case M.lookup (key to) known of
+      Just id -> (V.pushBack rs (lo, hi, id), queue, known)
+      Nothing ->
+        let
+          id = M.size known
+        in (V.pushBack rs (lo, hi, id), V.pushBack queue to, M.insert (key to) id known)
+
+-- What a set of states accepts: the earliest token any of them ends, or -1.
+accepting : Vector (Int, Int) -> Vector Int -> Int
+accepting ends states = V.foldl (acceptEnd states) (0 - 1) ends
+
+acceptEnd : Vector Int -> Int -> (Int, Int) -> Int
+acceptEnd states best (state, id) =
+  if V.elem state states and (best < 0 or id < best) then id else best
+
+-- A set of states, as text, so it can be looked up.
+key : Vector Int -> String
+key states = S.join "," (V.toList (V.map showInt states))
+
+-- --- walking it ---------------------------------------------------------------
+
+-- Walk `input` from the start, answering what it accepts and how far it read.
+@pub
+oldLongest : ODfa -> String -> (Int, Int)
+oldLongest d input = oldLongestFrom d (oldBytesOf input) 0
+
+-- The same, from `at` in bytes already taken apart: what a scanner walking a
+-- whole input calls, once per token.
+@pub
+oldLongestFrom : ODfa -> Vector Int -> Int -> (Int, Int)
+oldLongestFrom d bytes at = walk d bytes at 0 (0 - 1) at
+
+@pub
+oldBytesOf : String -> Vector Int
+oldBytesOf input = V.map toInt (V.fromArray (stringToBytes input))
+
+@terminating
+walk : ODfa -> Vector Int -> Int -> Int -> Int -> Int -> (Int, Int)
+walk d bytes at state bestId bestEnd =
+  let
+    accepts = V.getOr (0 - 1) (dfaAccepts d) state
+    id = if accepts >= 0 then accepts else bestId
+    upto = if accepts >= 0 then at else bestEnd
+  in case V.get bytes at of
+    Nothing -> (id, upto)
+    Just b ->
+      case oldNext d state b of
+        Nothing -> (id, upto)
+        Just to -> walk d bytes (at + 1) to id upto
+
+@pub
+oldNext : ODfa -> Int -> Int -> Maybe Int
+oldNext d state b = V.foldl (nextMove b) Nothing (V.getOr V.empty (dfaMoves d) state)
+
+nextMove : Int -> Maybe Int -> (Int, Int, Int) -> Maybe Int
+nextMove b found (lo, hi, to) = if lo <= b and b <= hi then Just to else found
+
+-- A token and where it was found, as the engine before the optimisations had it.
+@pub
+data OldLexed a = OldLexed a Int Int
+
+@pub
+oldToken : {a : Type} -> OldLexed a -> a
+oldToken (OldLexed t _ _) = t
+
+-- Where a scan gave up, and on what.
+@pub
+data OldError = OldUnexpected Int
+
+use OldError.*
+
+-- `input` as tokens, or where it stopped making sense.
+--
+-- `skip` is the token numbers to drop -- whitespace, comments -- and `make`
+-- builds a token from its number and the text that matched it.
+@pub
+oldScan
+   : {a : Type}
+  -> ODfa
+  -> Vector Int
+  -> (Int
+  -> String
+  -> a)
+  -> String
+  -> Result OldError (Vector (OldLexed a))
+oldScan d skip make input = oldScanning d skip make input (oldBytesOf input) 0 V.empty
+
+@terminating
+oldScanning
+   : {a : Type}
+  -> ODfa
+  -> Vector Int
+  -> (Int
+  -> String
+  -> a)
+  -> String
+  -> Vector Int
+  -> Int
+  -> Vector (OldLexed a)
+  -> Result OldError (Vector (OldLexed a))
+oldScanning d skip make input bytes at sofar =
+  if at >= V.len bytes
+    then Ok sofar
+    else case oldLongestFrom d bytes at of
+      (id, upto) ->
+        -- A pattern that matches nothing at all would leave the scan where it is,
+        -- so it counts as no match: better an error than a loop.
+        if id < 0 or upto <= at
+          then Err (OldUnexpected at)
+          else let
+            kept =
+              if V.elem id skip
+                then sofar
+                else V.pushBack sofar (OldLexed (make id (S.slice input at upto)) at upto)
+          in oldScanning d skip make input bytes upto kept
