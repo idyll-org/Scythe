@@ -1,5 +1,5 @@
 # What `main` has to pass: the package's tests, and the example's (a lexer
-# written by the generator), on each of Idyll's runtimes, Glade (the default)
+# written by `@derive(Lexer)`), on each of Idyll's runtimes, Glade (the default)
 # and Silo (`--release`), and the formatter with nothing to change.
 
 name: ci
