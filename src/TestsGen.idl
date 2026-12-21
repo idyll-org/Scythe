@@ -200,7 +200,7 @@ aModuleIsGeneratedFromADeclaration u =
         _ =
           assertTrue (S.contains "data Token\n  = Plus\n  | Number String\n" out) "the type, without its attributes"
         _ = assertTrue (S.contains "@derive(PartialEq, Debug)" out) "comparable and printable"
-      in assertTrue (S.contains "lexTokenAll : String -> Result Error (Vector (Lexed Token))" out) "and its lexer"
+      in assertTrue (S.contains "lexTokenAll : String -> Result Scythe.Scan.Error (Std.Collections.Vector.Vector (Scythe.Scan.Lexed Token))" out) "and its lexer"
 
 @test
 whatIsWrongWithADeclarationIsSaid : () -> () ! Test

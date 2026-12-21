@@ -1,6 +1,0 @@
--- A small declaration, as a user would write one first: `src/Words.idl` is
--- written from this by `../scripts/generate.sh Bare.scythe src/Words.idl`.
-@derive(Lexer)
-@pub data Word
-  = @regex(" \n\t\r*") Whitespace
-  | @regex("[0-9]+") Num

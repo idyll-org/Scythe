@@ -1,0 +1,98 @@
+-- The derive: `@derive(Lexer)` on a token type, run by the compiler while the
+-- program is compiled (Idyll's elaborator reflection, docs/ELAB.md in the
+-- Idyll repository).
+--
+--     use Scythe.Derive (deriveLexer)
+--
+--     @derive(Lexer, PartialEq, Debug)
+--     @skip("--[^\n]*")
+--     @pub data Token
+--       = @regex("[ \t\r\n]+") @skip Whitespace
+--       | @token("+") Plus
+--       | @regex("[0-9]+") Number String
+--
+-- writes beside `Token` what the generator writes into a module of its own:
+-- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken` and `reachToken`, and
+-- the state functions behind them. It is the same code from the same
+-- automaton: the derive reads `@token`, `@regex` and `@skip` off the
+-- declaration the compiler gives it, as the generator reads them off the
+-- declaration's text, and hands them to the same `patterns` and `written`.
+--
+-- A pattern that is not one, or a variant with no pattern, is reported at
+-- that variant.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Collections.List as L
+use Std.String as S
+use Std.Elab (Data, Decl, Elab, Ctor, Attr, Lit, Term, Visibility)
+use Std.Elab.Decl.*
+use Std.Elab.Lit.*
+use Std.Elab.Attr.*
+use Std.Elab.Ctor.*
+use Std.Elab.Term.*
+use Std.Elab.Name.*
+use Std.Elab.Visibility.*
+use Std.Elab as E
+use Scythe.Decl (TokenTree)
+use Scythe.Decl.TokenTree.*
+use Scythe.Automaton (compile)
+use Scythe.Gen (patterns, patternOf, written)
+
+@pub
+deriveLexer : Data -> List Decl ! Elab
+deriveLexer d =
+  let
+    name = E.dataName d
+    skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
+    variants = V.fromList (variantsOf (E.dataCtors d))
+  in if not (L.isEmpty (E.dataParams d))
+    then E.failAt name "a token type takes no parameters"
+    else case patterns variants skips of
+      Err why -> E.fail why
+      Ok res ->
+        Source (visible (E.dataVisibility d) (written name skips variants (compile res))) :: Nil
+
+-- The type's own `@skip("…")` patterns.
+skipPatterns : List (List Lit) -> List String ! Elab
+skipPatterns Nil = Nil
+skipPatterns ((LStr s :: Nil) :: rest) = s :: skipPatterns rest
+skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a pattern to leave out"
+
+-- Each variant as the generator reads it: its attributes, its name and its
+-- fields, as the trees they are written as. Checked here, so that what is
+-- wrong is reported at the variant it is wrong in.
+variantsOf : List Ctor -> List (Vector TokenTree) ! Elab
+variantsOf Nil = Nil
+variantsOf (CtorSig attrs name ty :: rest) =
+  E.failAt name "a token is a variant given by its fields, `Number String`"
+variantsOf (Ctor attrs name fields :: rest) =
+  let
+    v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
+  in case patternOf v of
+    Err why -> E.failAt name why
+    Ok re -> v :: variantsOf rest
+
+attrTrees : List Attr -> List TokenTree ! Elab
+attrTrees Nil = Nil
+attrTrees (Attr a Nil :: rest) = Punct "@" :: Word a :: attrTrees rest
+attrTrees (Attr a (LStr s :: Nil) :: rest) =
+  Punct "@" :: Word a :: Group (V.singleton (Str s)) :: attrTrees rest
+attrTrees (Attr a other :: rest) = E.fail ("`@" ++ a ++ "` takes one string")
+
+-- A variant has no fields, or one `String`: the text it matched.
+fieldTrees : String -> List Term -> List TokenTree ! Elab
+fieldTrees name Nil = Nil
+fieldTrees name (Var (Local "String") :: Nil) = Word "String" :: Nil
+fieldTrees name fields = E.failAt name "a token has no fields, or one `String`: the text it matched"
+
+-- The lexer's functions as visible as the type: `written` makes them `@pub`.
+visible : Visibility -> String -> String
+visible Public code = code
+visible Package code = S.join "@pub(pkg)\n" (S.split "@pub\n" code)
+visible Super code = S.join "@pub(super)\n" (S.split "@pub\n" code)
+visible Private code = S.join "" (S.split "@pub\n" code)
+
+not : Bool -> Bool
+not True = False
+not False = True
