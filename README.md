@@ -3,8 +3,10 @@
 A lexer written for you, from the tokens you declare.
 
 ```idris
--- Calc.scythe
-@derive(Lexer)
+-- src/Tokens.idl
+use Scythe.Derive (deriveLexer)
+
+@derive(Lexer, PartialEq, Debug)
 @pub data Token
   = @regex("[ \t\r\n]+") @skip Whitespace
   | @token("+") Plus
@@ -13,13 +15,10 @@ A lexer written for you, from the tokens you declare.
   | @regex("[a-zA-Z_][a-zA-Z0-9_]*") Ident String
 ```
 
-```sh
-scripts/generate.sh Calc.scythe src/Tokens.idl
-```
-
-That writes `src/Tokens.idl`: the type `Token`, and beside it `lexToken`, the
-tokens as a [`Std.Stream`](https://github.com/idyll-org/Idyll/blob/master/lib/Std/src/Stream.idl),
-each yielded as it is read.
+`@derive(Lexer)` writes, beside the type, while the package is compiled,
+`lexToken`: the tokens as a [`Std.Stream`](https://github.com/idyll-org/Idyll/blob/master/lib/Std/src/Stream.idl),
+each yielded as it is read. (The derive is Idyll code, `Scythe.Derive`, that
+the compiler runs: [Idyll's derives](https://github.com/idyll-org/Idyll/blob/master/docs/ELAB.md).)
 
 ```idris
 use Std.Stream as Stream
@@ -71,39 +70,36 @@ this repository were written by an agent, under the direction of the project's
 author, who decides the design and what goes in. Read it, and rely on it, with
 that in mind.
 
-## Two ways to declare a lexer, and why
+## Three ways to declare a lexer, and why
 
 logos is a derive: the token type carries its patterns as attributes, and the
-compiler writes the lexer while the crate is built. Idyll has no macros and no
-attributes on variants, so that one step is split in two, and both halves
-lex identically — they share the pattern reader, the automaton and its
-passes, and differ only in whether the machine is written out as code or
-walked as tables:
+compiler writes the lexer while the crate is built. So is Scythe, and two more
+ways in share everything with it — the pattern reader, the automaton and its
+passes — differing only in when the machine is built and whether it is written
+out as code or walked as tables:
 
-- **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the
-  declaration exactly as the derive did — `@token`, `@regex`, `@skip`, on a
-  `data` declaration, in a `.scythe` file — builds the automaton, and writes a
-  module: the type without its attributes, and the lexer as code, a function
-  per state. This is the derive with the compiler's part moved to a step
-  before the build: the same input, the same output functions under the same
-  names (`lexToken`, `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`),
-  the same speed. Check the written module in and run the step again when the
-  declaration changes. A program of your own (a compiler framework writing its
-  own front end, say) can call `generate` and put the text where it likes.
+- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex` and
+  `@skip` on the variants, `@skip("…")` on the type, and the lexer written as
+  code beside it, a function per state, every time the package is compiled.
+  A pattern that is not one is a compile error at its variant. The one to
+  use for a fixed grammar.
+- **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the same
+  declaration from a `.scythe` file and writes the same code into a module to
+  check in: the derive's work moved to a step before the build, for a grammar
+  kept outside the program, or a program of your own (a compiler framework
+  writing its own front end, say) that calls `generate` and puts the text where
+  it likes. `bench/` uses it.
 - **The run-time lexer** (`Scythe.Lexer`) takes the declaration as a vector of
   rules — `literal` for `@token`, `regex` for `@regex`, `regexText` and
   `literalText` for a variant with a `String` field, `skip` for a variant's
   `@skip`, `skipping` for the type's — and builds the same machine when
   `lexer` is called, answering it or what is wrong with a pattern (the
   derive's compile errors, at run time). `lex`, `lexAll`, `fold`, `nextAt`
-  and `reach` take it and answer what the generated functions answer. It walks
+  and `reach` take it and answer what the derived functions answer. It walks
   the tables rather than code written for them, so it is the slower road
   (about a tenth the speed), and it pays for building the machine once per
-  `lexer` call: bind it once and pass it down.
-
-The generator is the faithful replacement — what the derive wrote, written
-ahead — and the one to use for a fixed grammar. The run-time lexer is for a
-grammar that is only known when the program runs, or for trying one out.
+  `lexer` call: bind it once and pass it down. It is for a grammar that is only
+  known when the program runs, or for trying one out.
 
 ## What it does
 
@@ -261,9 +257,9 @@ the constructor, into your function.
 
 ## Example
 
-`example/` is a calculator's lexer, with comments and floats, written by the
-generator from `example/Calc.scythe`. `idyll run` in that directory prints its
-tokens; `idyll test` checks it.
+`example/` is a calculator's lexer, with comments and floats, written by
+`@derive(Lexer)` in `example/src/Tokens.idl`. `idyll run` in that directory
+prints its tokens; `idyll test` checks it.
 
 `bench/` is the same grammar written four times — twice through the generator
 (with and without text), once as the engine as it was, and once in Rust for

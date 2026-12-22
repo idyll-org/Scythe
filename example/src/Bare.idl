@@ -1,9 +1,8 @@
--- A lexer generated into a module of its own (`Words.idl`, from
--- `Bare.scythe`), used from one that brings in nothing of Scythe's but what
--- it reads off the tokens.
+-- A lexer derived in a module of its own (`Words.idl`), used from one that
+-- brings in nothing of Scythe's but what it reads off the tokens.
 --
--- What the generator writes names Scythe's helpers itself, so it does not
--- lean on what the module it is used from happens to import.
+-- What the derive writes names Scythe's helpers by their whole paths, so it
+-- does not lean on what the module it lands in happens to import.
 
 use Scythe (token, errorAt, Lexed, Error)
 use Std.Collections.Vector as V
