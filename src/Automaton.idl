@@ -304,7 +304,13 @@ addPattern (m, es) (id, re) =
 
 -- What the construction reads at every state: the moves, the closures, the
 -- letter of each byte, the letters, and what each state accepts.
-data Ctx = Ctx (Vector (Vector (Int, Int, Int))) (Vector (Vector Int)) (Vector Int) (Vector (Int, Int)) (Vector Int)
+data Ctx
+  = Ctx
+    (Vector (Vector (Int, Int, Int)))
+    (Vector (Vector Int))
+    (Vector Int)
+    (Vector (Int, Int))
+    (Vector Int)
 
 subset : Nfa -> Vector (Int, Int) -> (Vector (Vector (Int, Int, Int)), Vector Int)
 subset n ends =

@@ -228,7 +228,11 @@ aWrittenTableWalksTheSameWay u =
   let
     d = dfaOf #[(0, "let"), (1, "[a-z]+")]
     rebuilt =
-      Dfa (readInts (showAll (dfaClassOf d))) (readInts (showAll (dfaTrans d))) (readInts (showAll (dfaAccepts d))) (dfaClasses d)
+      Dfa
+        (readInts (showAll (dfaClassOf d)))
+        (readInts (showAll (dfaTrans d)))
+        (readInts (showAll (dfaAccepts d)))
+        (dfaClasses d)
     _ = assertEq (longest rebuilt "let") (longest d "let") "the keyword"
   in assertEq (longest rebuilt "letter") (longest d "letter") "and the identifier"
 

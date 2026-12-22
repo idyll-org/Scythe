@@ -213,7 +213,8 @@ utf8 c =
 -- other traits it derives, the patterns to skip, and the variants as they
 -- were written.
 @pub
-data Declaration = Declaration String Bool (Vector String) (Vector String) (Vector (Vector TokenTree))
+data Declaration
+  = Declaration String Bool (Vector String) (Vector String) (Vector (Vector TokenTree))
 
 -- The type's name, the patterns to skip, and the variants as they were written.
 @pub
