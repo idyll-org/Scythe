@@ -35,8 +35,7 @@ use Scythe.Scan.Error.*
 -- What a variant is made of: the token with nothing to carry, or a function
 -- that is given the text that matched it -- a variant with a `String` field.
 @pub
-data Make t = Fixed t | Text (String
--> t)
+data Make t = Fixed t | Text (String -> t)
 
 use Make.*
 
@@ -251,11 +250,7 @@ goFrom lx input n at sofar =
 fold
    : {t b : Type}
   -> Lexer t
-  -> (b
-  -> t
-  -> Int
-  -> Int
-  -> b ! e)
+  -> (b -> t -> Int -> Int -> b ! e)
   -> b
   -> String
   -> Result Error b ! e
@@ -265,11 +260,7 @@ fold lx f acc input = foldLexFrom lx f input (stringByteLength input) 0 acc
 foldLexFrom
    : {t b : Type}
   -> Lexer t
-  -> (b
-  -> t
-  -> Int
-  -> Int
-  -> b ! e)
+  -> (b -> t -> Int -> Int -> b ! e)
   -> String
   -> Int
   -> Int

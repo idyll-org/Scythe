@@ -58,9 +58,7 @@ scan
    : {a : Type}
   -> Dfa
   -> Array Int
-  -> (Int
-  -> String
-  -> a)
+  -> (Int -> String -> a)
   -> String
   -> Result Error (Vector (Lexed a))
 scan d skip make input = scanFrom d skip make input (stringByteLength input) 0 V.empty
@@ -70,9 +68,7 @@ scanFrom
    : {a : Type}
   -> Dfa
   -> Array Int
-  -> (Int
-  -> String
-  -> a)
+  -> (Int -> String -> a)
   -> String
   -> Int
   -> Int
@@ -103,14 +99,8 @@ foldScan
    : {a b : Type}
   -> Dfa
   -> Array Int
-  -> (Int
-  -> String
-  -> a)
-  -> (b
-  -> a
-  -> Int
-  -> Int
-  -> b)
+  -> (Int -> String -> a)
+  -> (b -> a -> Int -> Int -> b)
   -> b
   -> String
   -> Result Error b
@@ -121,14 +111,8 @@ foldFrom
    : {a b : Type}
   -> Dfa
   -> Array Int
-  -> (Int
-  -> String
-  -> a)
-  -> (b
-  -> a
-  -> Int
-  -> Int
-  -> b)
+  -> (Int -> String -> a)
+  -> (b -> a -> Int -> Int -> b)
   -> Int
   -> String
   -> Int

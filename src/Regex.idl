@@ -22,12 +22,12 @@ data Re
   -- One byte, exactly this one.
   = Lit Int
   -- One byte from these ranges, or -- negated -- from none of them.
-    | Class Bool (Vector (Int, Int))
-    | Cat (Vector Re)
-    | Alt (Vector Re)
-    | Star Re
+  | Class Bool (Vector (Int, Int))
+  | Cat (Vector Re)
+  | Alt (Vector Re)
+  | Star Re
   -- The empty string, which is what a pattern with nothing in it matches.
-    | Empty
+  | Empty
 
 use Re.*
 

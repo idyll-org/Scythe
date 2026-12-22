@@ -11,7 +11,20 @@ use Scythe.Scan (Lexed, Error, token, start, stop, errorAt)
 use Scythe.Lexer (Rule, Lexer, lexer, literal, regex, regexText, skip, skipping, lex, lexAll, fold, nextAt, reach)
 
 @derive(PartialEq, Debug)
-data Token = Whitespace | Comment | Plus | Minus | Star | Slash | Equals | LParen | RParen | Let | Number String | Ident String | Infinity
+data Token
+  = Whitespace
+  | Comment
+  | Plus
+  | Minus
+  | Star
+  | Slash
+  | Equals
+  | LParen
+  | RParen
+  | Let
+  | Number String
+  | Ident String
+  | Infinity
 
 -- The declaration of `example/Calc.scythe`, as data.
 calc : Vector (Rule Token)
