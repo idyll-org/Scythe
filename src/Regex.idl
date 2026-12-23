@@ -15,6 +15,7 @@
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.Bytes (stringToBytes)
+use Std.Bool (not)
 
 @pub
 @derive(PartialEq, Debug)
@@ -214,6 +215,28 @@ escape bytes at =
 unescape : Int -> Int
 unescape b =
   if b == 110 then 10 else if b == 116 then 9 else if b == 114 then 13 else if b == 48 then 0 else b
+
+-- How specific a pattern is, as logos measures it to choose between two that
+-- match the same text (its `Pattern::priority`): 2 for each character of
+-- text, 2 for a class, the sum along a sequence, the least of an alternation,
+-- and nothing for what may be left out -- `r*`, `r?` -- so `r+` counts as one
+-- `r`. A character is counted once, not per byte: a byte that only continues
+-- a character (`\x80` to `\xBF`), or a class of nothing else, counts 0.
+@pub
+@terminating
+priority : Re -> Int
+priority re =
+  case re of
+    Lit b -> if b >= 128 and b < 192 then 0 else 2
+    Class negated ranges -> if not negated and V.all (\r -> continues r) ranges then 0 else 2
+    Cat rs -> V.foldl (\acc r -> acc + priority r) 0 rs
+    Alt rs ->
+      V.foldl (\acc r -> let p = priority r in if acc < 0 or p < acc then p else acc) (0 - 1) rs
+    Star r -> 0
+    Empty -> 0
+
+continues : (Int, Int) -> Bool
+continues (lo, hi) = lo >= 128 and hi < 192
 
 @pub
 digits : Vector (Int, Int)

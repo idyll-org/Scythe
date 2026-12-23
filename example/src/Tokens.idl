@@ -5,10 +5,15 @@
 -- Whitespace and comments are matched like any token; `@skip` leaves them out
 -- of what is lexed. Without it they are tokens too, which is what a lossless
 -- syntax tree is built from.
+--
+-- `@strict` checks, while the package is compiled, that wherever two patterns
+-- match the same text the one declared first is the one logos would pick:
+-- `Let` before `Ident`, as logos's priorities for them (6 over 2) have it.
 
 use Scythe.Derive (deriveLexer)
 
 @derive(Lexer, PartialEq, Debug)
+@strict
 @pub
 data Token
   = @regex("[ \t\r\n]+") @skip Whitespace

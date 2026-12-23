@@ -12,9 +12,9 @@
 --     and walked by `lex`, `lexAll`, `fold`, `nextAt`, `reach`.
 
 @pub
-use Scythe.Regex (Re, parse, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, priority, digits, wordBytes, spaces)
 @pub
-use Scythe.Automaton (readInts, Dfa, compile, longest, longestFrom, matchFrom, reachFrom, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
+use Scythe.Automaton (readInts, Dfa, compile, overlaps, longest, longestFrom, matchFrom, reachFrom, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 @pub
 use Scythe.Scan (Lexed, Error, scan, foldScan, token, start, stop, errorAt, noTokens, pushToken, scanned, stuckAt, found, ended, yieldFound, yieldStuck)
 @pub

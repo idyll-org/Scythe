@@ -78,11 +78,11 @@ ways in share everything with it — the pattern reader, the automaton and its
 passes — differing only in when the machine is built and whether it is written
 out as code or walked as tables:
 
-- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex` and
-  `@skip` on the variants, `@skip("…")` on the type, and the lexer written as
-  code beside it, a function per state, every time the package is compiled.
-  A pattern that is not one is a compile error at its variant. The one to
-  use for a fixed grammar.
+- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex`,
+  `@skip` and `@priority` on the variants, `@skip("…")` and `@strict` on the
+  type, and the lexer written as code beside it, a function per state, every
+  time the package is compiled. A pattern that is not one is a compile error
+  at its variant. The one to use for a fixed grammar.
 - **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the same
   declaration from a `.scythe` file and writes the same code into a module to
   check in: the derive's work moved to a step before the build, for a grammar
@@ -110,12 +110,40 @@ minimised. The generator then writes the machine out as code, as logos does: a
 function per state, each reading one byte and jumping to the next. No regex
 engine, no backtracking, no table to consult, one pass over the bytes.
 
-Two rules decide what a token is, and they are logos's:
+Two rules decide what a token is, the first of them logos's:
 
 - the **longest** match wins, so `letter` is an identifier rather than `let`
   followed by `ter`;
 - where two patterns match the same text, the one **declared first** wins,
   which is what lets a keyword beat an identifier.
+
+The second is where Scythe and logos part. logos picks the pattern of
+highest **priority** (2 for each character of text, 2 for a class, summed
+along a sequence, the least of an alternation, nothing for what may be left
+out; or `priority = n`), and refuses to build a lexer where two that match the
+same text share it. Scythe goes by order, and never refuses.
+
+`@strict` on the type asks for logos's rule as a check. At every state of the
+machine where more than one pattern matches, one must have the highest
+priority, and it must be the one declared first. Otherwise the declaration is
+refused, with each disagreement and the shortest text that shows it:
+
+```
+`@strict`: where two patterns match the same text, logos takes the one of highest priority, and refuses a tie; Scythe takes the one declared first.
+  `Upper` and `Type` both match "Type": `Upper` wins here, being declared first, where logos takes `Type` (priority 8 over 1): declare it first, or give `Upper` a higher `@priority(…)`
+  `A` and `B` both match "a" at priority 2, which logos refuses: give the one that should win a higher `@priority(…)`
+```
+
+`@priority(n)` on a variant is logos's `priority = n`. It is read only by the
+check: order still decides what is lexed, and under `@strict` order and
+priority agree everywhere, so a declaration that passes lexes as logos would.
+The check is opt-in because order is Scythe's documented rule, and a
+declaration that relies on it (a keyword before an identifier, with no
+priorities written) is correct as it stands. A type-level `@skip("…")` is
+numbered after every variant, so where logos would prefer one, it has to be
+written as a variant marked `@skip`. The check is the generator's and the
+derive's; for a lexer built from data, `overlaps` (where patterns meet, and
+the text that shows it) and `priority` are there to run it yourself.
 
 ## What you get
 

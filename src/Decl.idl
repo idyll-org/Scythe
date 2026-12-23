@@ -87,6 +87,9 @@ byteOf s i = if i >= 0 and i < stringByteLength s then stringByteAt s i else 0 -
 isWordStart : Int -> Bool
 isWordStart b = (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95
 
+isDigit : Int -> Bool
+isDigit b = b >= 48 and b <= 57
+
 isWordByte : Int -> Bool
 isWordByte b = isWordStart b or (b >= 48 and b <= 57) or b == 39
 
@@ -113,7 +116,7 @@ trees s n at sofar =
             then case stringLit s n (at + 1) V.empty of
               Err e -> Err e
               Ok (bytes, after) -> trees s n after (V.pushBack sofar (Str (bytesText bytes)))
-            else if isWordStart b
+            else if isWordStart b or isDigit b
               then let
                 e = wordEnd s n at
               in trees s n e (V.pushBack sofar (Word (stringSlice s at e)))
@@ -263,6 +266,15 @@ isTraitName : TokenTree -> Bool
 isTraitName (Word w) = w != "Lexer"
 isTraitName _ = False
 
+-- Whether the type is marked `@name` above its `data`: `@utf8`, say.
+@pub
+typeMarked : Vector TokenTree -> String -> Bool
+typeMarked ts name =
+  let
+    heading = V.takeWhile (\t -> not (isWord "data" t)) ts
+  in V.any (\i ->
+    isWord name (at heading i) and isPunct "@" (at heading (i - 1))) (V.range 1 (V.len heading))
+
 dropUntilData : Vector TokenTree -> Vector TokenTree
 dropUntilData ts = V.dropWhile (\t -> not (isWord "data" t)) ts
 
@@ -291,6 +303,30 @@ attributeArgs ts name =
         else acc)
     V.empty
     (V.range 1 (V.len ts))
+
+-- The number inside `@name(…)`, if `ts` has one: `@priority(3)`.
+@pub
+attributeInt : Vector TokenTree -> String -> Maybe Int
+attributeInt ts name =
+  V.foldl
+    (\acc i ->
+      if isWord name (at ts i) and isPunct "@" (at ts (i - 1))
+        then case inside (at ts (i + 1)) of
+          Just inner ->
+            case V.toList inner of
+              (Word w :: Nil) ->
+                if V.all isDigit (V.map toInt (V.fromArray (Std.Bytes.stringToBytes w)))
+                  then Just (digitsValue w)
+                  else acc
+              _ -> acc
+          Nothing -> acc
+        else acc)
+    Nothing
+    (V.range 1 (V.len ts))
+
+digitsValue : String -> Int
+digitsValue w =
+  V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0 (V.fromArray (Std.Bytes.stringToBytes w))
 
 -- The string inside `( "…" )`.
 literalIn : TokenTree -> Maybe String
