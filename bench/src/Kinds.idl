@@ -9,15 +9,15 @@ use Scythe.Scan (Lexed, Error, noTokens, pushToken, scanned, stuckAt, found, end
 @derive(PartialEq, Debug)
 data Kind
   = Plus
-    | Minus
-    | Star
-    | Slash
-    | Equals
-    | LParen
-    | RParen
-    | Let
-    | Number
-    | Ident
+  | Minus
+  | Star
+  | Slash
+  | Equals
+  | LParen
+  | RParen
+  | Let
+  | Number
+  | Ident
 
 -- A byte's class: bytes no pattern tells apart share one.
 scytheKindClasses : String
@@ -276,11 +276,7 @@ scytheKindGo c l input n at sofar =
 @terminating
 scytheKindFold
    : {b : Type}
-  -> (b
-  -> Kind
-  -> Int
-  -> Int
-  -> b ! e)
+  -> (b -> Kind -> Int -> Int -> b ! e)
   -> String
   -> String
   -> String

@@ -18,9 +18,9 @@ use Std.Test (assertEq)
 @pub
 data Kind
   = @regex("[ ]+") @skip Space
-    | @token("let") Let
-    | @regex("[a-z]+") Name
-    | @regex("[0-9]+") Digits
+  | @token("let") Let
+  | @regex("[a-z]+") Name
+  | @regex("[0-9]+") Digits
 
 kindAt : Result Error (Maybe (Lexed Kind)) -> Maybe Kind
 kindAt (Ok found) = M.map kindOf found

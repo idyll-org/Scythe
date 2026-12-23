@@ -13,9 +13,9 @@ use Std.Test (assertEq)
 @pub
 data Piece
   = @regex("[a-z]+") Text String
-    | @virtual Hole Int Int
-    | @regex(" +") @skip Space
-    | @token("$") Dollar
+  | @virtual Hole Int Int
+  | @regex(" +") @skip Space
+  | @token("$") Dollar
 
 -- What the lexer made, without where.
 pieces : String -> Result Int (Vector Piece)
@@ -38,4 +38,5 @@ aVirtualVariantIsNeverLexed u =
 
 @test
 aVirtualVariantIsMadeByHand : () -> () ! Test
-aVirtualVariantIsMadeByHand u = assertEq (token (Lexed (Piece.Hole 2 5) 2 5)) (Piece.Hole 2 5) "a hole, from byte 2 to 5"
+aVirtualVariantIsMadeByHand u =
+  assertEq (token (Lexed (Piece.Hole 2 5) 2 5)) (Piece.Hole 2 5) "a hole, from byte 2 to 5"

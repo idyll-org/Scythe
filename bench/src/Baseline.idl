@@ -290,9 +290,7 @@ oldScan
    : {a : Type}
   -> ODfa
   -> Vector Int
-  -> (Int
-  -> String
-  -> a)
+  -> (Int -> String -> a)
   -> String
   -> Result OldError (Vector (OldLexed a))
 oldScan d skip make input = oldScanning d skip make input (oldBytesOf input) 0 V.empty
@@ -302,9 +300,7 @@ oldScanning
    : {a : Type}
   -> ODfa
   -> Vector Int
-  -> (Int
-  -> String
-  -> a)
+  -> (Int -> String -> a)
   -> String
   -> Vector Int
   -> Int

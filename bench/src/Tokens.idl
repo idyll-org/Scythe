@@ -9,15 +9,15 @@ use Scythe.Scan (Lexed, Error, noTokens, pushToken, scanned, stuckAt, found, end
 @derive(PartialEq, Debug)
 data Token
   = Plus
-    | Minus
-    | Star
-    | Slash
-    | Equals
-    | LParen
-    | RParen
-    | Let
-    | Number String
-    | Ident String
+  | Minus
+  | Star
+  | Slash
+  | Equals
+  | LParen
+  | RParen
+  | Let
+  | Number String
+  | Ident String
 
 -- A byte's class: bytes no pattern tells apart share one.
 scytheTokenClasses : String
@@ -280,11 +280,7 @@ scytheTokenGo c l input n at sofar =
 @terminating
 scytheTokenFold
    : {b : Type}
-  -> (b
-  -> Token
-  -> Int
-  -> Int
-  -> b ! e)
+  -> (b -> Token -> Int -> Int -> b ! e)
   -> String
   -> String
   -> String

@@ -133,7 +133,8 @@ aPartOfTheInputIsLexedWhereItIs u =
       assertEq (M.map placed (unwrap (nextTokenBefore input 0 99))) (Just (Token.Let, 0, 3)) "an end past the input is its end"
     _ =
       assertEq (M.map tokenOf (unwrap (nextTokenBefore input 3 5))) (Just (Token.Ident "x")) "past what is skipped"
-    _ = assertEq (M.map tokenOf (unwrap (nextTokenBefore input 5 6))) Nothing "only skipped before the end"
+    _ =
+      assertEq (M.map tokenOf (unwrap (nextTokenBefore input 5 6))) Nothing "only skipped before the end"
     _ = assertEq (M.map tokenOf (unwrap (nextTokenBefore input 8 8))) Nothing "nothing at the end"
     _ = assertEq (reachTokenBefore "letter" 0 3) 3 "`let`, the name cut short"
     _ = assertEq (reachTokenBefore "2.5" 0 2) 1 "the fraction past the end is given back"
