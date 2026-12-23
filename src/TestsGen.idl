@@ -5,13 +5,13 @@ use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re)
+use Scythe.Regex (Re, parseUtf8)
 use Scythe.Regex.Re.*
 use Scythe.Automaton (compile)
 use Scythe.Lexer (quoted)
-use Scythe.Decl (TokenTree, tokenize, declaration, ctorOf, takesText, skippedIds)
+use Scythe.Decl (TokenTree, tokenize, declaration, ctorOf, takesText, skippedIds, typeMarked)
 use Scythe.Decl.TokenTree.*
-use Scythe.Gen (patterns, patternOf, written, generate)
+use Scythe.Gen (patterns, patternOf, written, generate, readerFor)
 
 vec : {a : Type} -> List a -> Vector a
 vec xs = V.fromList xs
@@ -201,6 +201,27 @@ aModuleIsGeneratedFromADeclaration u =
           assertTrue (S.contains "data Token\n  = Plus\n  | Number String\n" out) "the type, without its attributes"
         _ = assertTrue (S.contains "@derive(PartialEq, Debug)" out) "comparable and printable"
       in assertTrue (S.contains "lexTokenAll : String -> Result Scythe.Scan.Error (Std.Collections.Vector.Vector (Scythe.Scan.Lexed Token))" out) "and its lexer"
+
+-- `@utf8` above the type reads its patterns over characters.
+@test
+utf8ReadsThePatternsOverCharacters : () -> () ! Test
+utf8ReadsThePatternsOverCharacters u =
+  let
+    over = "@utf8\ndata T = @regex(\".\") Any"
+    _ =
+      case tokenize over of
+        Ok ts -> assertTrue (typeMarked ts "utf8") "the mark is read"
+        Err why -> assertTrue False why
+    _ =
+      case readerFor True "." of
+        Ok re -> assertEq (Ok re) (parseUtf8 ".") "over characters"
+        Err why -> assertTrue False why
+  in case (generate over, generate "data T = @regex(\".\") Any") of
+    (Ok chars, Ok bytes) ->
+      let
+        _ = assertTrue (not (S.contains "@utf8" chars)) "the mark is not written out"
+      in assertTrue (chars != bytes) "and the machine is another"
+    _ -> assertTrue False "both should be generated"
 
 @test
 whatIsWrongWithADeclarationIsSaid : () -> () ! Test

@@ -8,7 +8,7 @@ use Std.Collections.Vector (Vector)
 use Std.Maybe as M
 use Std.Stream as Stream
 use Scythe.Scan (Lexed, Error, token, start, stop, errorAt)
-use Scythe.Lexer (Rule, Lexer, lexer, literal, regex, regexText, skip, skipping, lex, lexAll, fold, nextAt, reach)
+use Scythe.Lexer (Rule, Lexer, lexer, lexerUtf8, literal, regex, regexText, skip, skipping, lex, lexAll, fold, nextAt, reach)
 
 @derive(PartialEq, Debug)
 data Token
@@ -206,6 +206,26 @@ aBadPatternIsSaid u =
   let
     _ = assertTrue (isErr (lexer (V.singleton (regex "[a" Token.Plus)))) "an unclosed class"
   in assertTrue (isErr (lexer (V.singleton badSkip))) "an unclosed group"
+
+-- `lexerUtf8` reads the patterns over characters: a character literal is one
+-- character, however many bytes it takes.
+@test
+aLexerOverCharactersTakesACharacterWhole : () -> () ! Test
+aLexerOverCharactersTakesACharacterWhole u =
+  let
+    rules = V.fromList #[skip (regex " +" Token.Whitespace), regexText "'[^'\\n]'" Token.Ident]
+    _ =
+      case lexerUtf8 rules of
+        Err why -> assertTrue False why
+        Ok lx ->
+          assertEq (tokensOf (lexAll lx "'\u{e9}' '\u{221e}' 'a'")) (vec #[
+            Token.Ident "'\u{e9}'",
+            Token.Ident "'\u{221e}'",
+            Token.Ident "'a'"
+          ]) "each character literal, whole"
+  in case lexer rules of
+    Err why -> assertTrue False why
+    Ok lx -> assertTrue (isErr (lexAll lx "'\u{e9}'")) "where over bytes it is two"
 
 badSkip : Rule Token
 badSkip = skipping "("

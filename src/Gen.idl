@@ -45,10 +45,10 @@ use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re, parse)
+use Scythe.Regex (Re, parse, parseUtf8)
 use Scythe.Automaton (Dfa, compile, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 use Scythe.Lexer (quoted)
-use Scythe.Decl (TokenTree, Declaration, readDeclaration, attributeArgs, skippedIds, ctorOf, takesText, fieldsOf)
+use Scythe.Decl (TokenTree, Declaration, tokenize, readDeclaration, attributeArgs, skippedIds, ctorOf, takesText, fieldsOf, typeMarked)
 use Scythe.Decl.Declaration.*
 
 -- The Idyll source of the lexer `source` declares -- the type and the lexer
@@ -59,7 +59,7 @@ generate source =
   case readDeclaration source of
     Err why -> Err why
     Ok (Declaration name pub traits skips variants) ->
-      case patterns variants skips of
+      case patternsWith (readerFor (overUtf8 source)) variants skips of
         Err why -> Err why
         Ok res ->
           Ok (heading ++ dataDecl name pub traits variants ++ "\n" ++ written name skips variants (compile res))
@@ -83,40 +83,74 @@ dataDecl name pub traits variants =
 variantText : Vector TokenTree -> String
 variantText v = S.join " " (V.toList (V.pushFront (fieldsOf v) (ctorOf v)))
 
+-- Whether the declaration says `@utf8`: its patterns are read over
+-- characters rather than bytes (`parseUtf8`).
+overUtf8 : String -> Bool
+overUtf8 source =
+  case tokenize source of
+    Ok ts -> typeMarked ts "utf8"
+    Err _ -> False
+
+-- The pattern reader a declaration asks for: over characters, with `@utf8`,
+-- and over bytes without.
+@pub
+readerFor : Bool -> String -> Result String Re
+readerFor utf8 pattern = if utf8 then parseUtf8 pattern else parse pattern
+
 -- --- the patterns, in the order the machine numbers them ----------------------
 
 -- Every variant's pattern, then every `@skip`: the skipped ones come last so
 -- that a token always beats whitespace when both could match.
 @pub
 patterns : Vector (Vector TokenTree) -> Vector String -> Result String (Vector (Int, Re))
-patterns variants skips =
-  case collect variants 0 V.empty of
+patterns variants skips = patternsWith parse variants skips
+
+-- The same, read with `reader`: `parse`, or `parseUtf8` for `@utf8`.
+@pub
+patternsWith
+   : (String -> Result String Re)
+  -> Vector (Vector TokenTree)
+  -> Vector String
+  -> Result String (Vector (Int, Re))
+patternsWith reader variants skips =
+  case collect reader variants 0 V.empty of
     Err why -> Err why
-    Ok res -> collectSkips skips (V.len variants) res
+    Ok res -> collectSkips reader skips (V.len variants) res
 
 @terminating
-collect : Vector (Vector TokenTree) -> Int -> Vector (Int, Re) -> Result String (Vector (Int, Re))
-collect variants at sofar =
+collect
+   : (String -> Result String Re)
+  -> Vector (Vector TokenTree)
+  -> Int
+  -> Vector (Int, Re)
+  -> Result String (Vector (Int, Re))
+collect reader variants at sofar =
   if at >= V.len variants
     then Ok sofar
-    else case patternOf (V.getOr V.empty variants at) of
+    else case patternOfWith reader (V.getOr V.empty variants at) of
       Err why -> Err why
-      Ok re -> collect variants (at + 1) (V.pushBack sofar (at, re))
+      Ok re -> collect reader variants (at + 1) (V.pushBack sofar (at, re))
 
-collectSkips : Vector String -> Int -> Vector (Int, Re) -> Result String (Vector (Int, Re))
-collectSkips skips base sofar =
-  V.foldl (skipStep base) (Ok sofar) (V.zip (V.range 0 (V.len skips)) skips)
+collectSkips
+   : (String -> Result String Re)
+  -> Vector String
+  -> Int
+  -> Vector (Int, Re)
+  -> Result String (Vector (Int, Re))
+collectSkips reader skips base sofar =
+  V.foldl (skipStep reader base) (Ok sofar) (V.zip (V.range 0 (V.len skips)) skips)
 
 skipStep
-   : Int
+   : (String -> Result String Re)
+  -> Int
   -> Result String (Vector (Int, Re))
   -> (Int, String)
   -> Result String (Vector (Int, Re))
-skipStep base acc (i, pattern) =
+skipStep reader base acc (i, pattern) =
   case acc of
     Err why -> Err why
     Ok res ->
-      case parse pattern of
+      case reader pattern of
         Err why -> Err ("a `@skip` pattern that is not a pattern: " ++ why)
         Ok re -> Ok (V.pushBack res (base + i, re))
 
@@ -124,16 +158,21 @@ skipStep base acc (i, pattern) =
 -- is a pattern.
 @pub
 patternOf : Vector TokenTree -> Result String Re
-patternOf v =
+patternOf v = patternOfWith parse v
+
+-- The same, read with `reader`.
+@pub
+patternOfWith : (String -> Result String Re) -> Vector TokenTree -> Result String Re
+patternOfWith reader v =
   let
     literal = attributeArgs v "token"
     pattern = attributeArgs v "regex"
   in if not (V.isEmpty literal)
-    then case parse (quoted (V.getOr "" literal 0)) of
+    then case reader (quoted (V.getOr "" literal 0)) of
       Err why -> Err ("a `@token` that cannot be matched: " ++ why)
       Ok re -> Ok re
     else if not (V.isEmpty pattern)
-      then case parse (V.getOr "" pattern 0) of
+      then case reader (V.getOr "" pattern 0) of
         Err why -> Err ("a `@regex` that is not a pattern: " ++ why)
         Ok re -> Ok re
       else Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`")

@@ -18,8 +18,9 @@
 -- declaration the compiler gives it, as the generator reads them off the
 -- declaration's text, and hands them to the same `patterns` and `written`.
 --
--- A pattern that is not one, or a variant with no pattern, is reported at
--- that variant.
+-- `@utf8` on the type reads its patterns over characters (`parseUtf8`). A
+-- pattern that is not one, or a variant with no pattern, is reported at that
+-- variant.
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -37,18 +38,20 @@ use Std.Elab as E
 use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
-use Scythe.Gen (patterns, patternOf, written)
+use Scythe.Regex (Re)
+use Scythe.Gen (patternsWith, patternOfWith, readerFor, written)
 
 @pub
 deriveLexer : Data -> List Decl ! Elab
 deriveLexer d =
   let
     name = E.dataName d
+    reader = readerFor (E.hasAttr "utf8" (E.dataAttrs d))
     skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
-    variants = V.fromList (variantsOf (E.dataCtors d))
+    variants = V.fromList (variantsOf reader (E.dataCtors d))
   in if not (L.isEmpty (E.dataParams d))
     then E.failAt name "a token type takes no parameters"
-    else case patterns variants skips of
+    else case patternsWith reader variants skips of
       Err why -> E.fail why
       Ok res ->
         Source (visible (E.dataVisibility d) (written name skips variants (compile res))) :: Nil
@@ -62,16 +65,16 @@ skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a p
 -- Each variant as the generator reads it: its attributes, its name and its
 -- fields, as the trees they are written as. Checked here, so that what is
 -- wrong is reported at the variant it is wrong in.
-variantsOf : List Ctor -> List (Vector TokenTree) ! Elab
-variantsOf Nil = Nil
-variantsOf (CtorSig attrs name ty :: rest) =
+variantsOf : (String -> Result String Re) -> List Ctor -> List (Vector TokenTree) ! Elab
+variantsOf reader Nil = Nil
+variantsOf reader (CtorSig attrs name ty :: rest) =
   E.failAt name "a token is a variant given by its fields, `Number String`"
-variantsOf (Ctor attrs name fields :: rest) =
+variantsOf reader (Ctor attrs name fields :: rest) =
   let
     v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
-  in case patternOf v of
+  in case patternOfWith reader v of
     Err why -> E.failAt name why
-    Ok re -> v :: variantsOf rest
+    Ok re -> v :: variantsOf reader rest
 
 attrTrees : List Attr -> List TokenTree ! Elab
 attrTrees Nil = Nil

@@ -12,13 +12,13 @@
 --     and walked by `lex`, `lexAll`, `fold`, `nextAt`, `reach`.
 
 @pub
-use Scythe.Regex (Re, parse, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, parseUtf8, digits, wordBytes, spaces)
 @pub
 use Scythe.Automaton (readInts, Dfa, compile, longest, longestFrom, matchFrom, reachFrom, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 @pub
 use Scythe.Scan (Lexed, Error, scan, foldScan, token, start, stop, errorAt, noTokens, pushToken, scanned, stuckAt, found, ended, yieldFound, yieldStuck)
 @pub
-use Scythe.Lexer (Rule, Make, Lexer, lexer, lexerDfa, literal, literalText, regex, regexText, skip, skipping, quoted, lex, lexAll, fold, nextAt, reach)
+use Scythe.Lexer (Rule, Make, Lexer, lexer, lexerUtf8, lexerDfa, literal, literalText, regex, regexText, skip, skipping, quoted, lex, lexAll, fold, nextAt, reach)
 @pub
 use Scythe.Decl (TokenTree, Declaration, tokenize, readDeclaration, declaration)
 @pub

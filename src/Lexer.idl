@@ -26,7 +26,7 @@ use Std.Collections.Vector (Vector)
 use Std.Yield (Yield, yield)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re, parse)
+use Scythe.Regex (Re, parse, parseUtf8)
 use Scythe.Automaton (Dfa, compile, matchFrom, matchId, matchEnd, reachFrom)
 use Scythe.Scan (Lexed, Error)
 use Scythe.Scan.Lexed.*
@@ -101,11 +101,20 @@ lexerDfa (Lexer d _ _ _) = d
 -- The machine for `rules`, or what is wrong with one of them.
 @pub
 lexer : {t : Type} -> Vector (Rule t) -> Result String (Lexer t)
-lexer rules =
+lexer rules = lexerWith parse rules
+
+-- The same, with the patterns read over characters rather than bytes
+-- (`parseUtf8`): the generator's `@utf8`, and logos's way with a `&str`.
+@pub
+lexerUtf8 : {t : Type} -> Vector (Rule t) -> Result String (Lexer t)
+lexerUtf8 rules = lexerWith parseUtf8 rules
+
+lexerWith : {t : Type} -> (String -> Result String Re) -> Vector (Rule t) -> Result String (Lexer t)
+lexerWith reader rules =
   let
     variants = V.filter isVariant rules
     skips = V.filter (\r -> not (isVariant r)) rules
-  in case patterns variants skips of
+  in case patterns reader variants skips of
     Err why -> Err why
     Ok res ->
       Ok (Lexer (compile res) (V.map makeOf variants) (V.len variants) (V.map skippedRule variants))
@@ -128,34 +137,40 @@ makeNothing : {t : Type} -> String -> t
 makeNothing s = makeNothing s
 
 -- Every variant's pattern, then every type-level skip, numbered in that order.
-patterns : {t : Type} -> Vector (Rule t) -> Vector (Rule t) -> Result String (Vector (Int, Re))
-patterns variants skips = V.foldl collectRule (Ok V.empty) (V.append variants skips)
+patterns
+   : {t : Type}
+  -> (String -> Result String Re)
+  -> Vector (Rule t)
+  -> Vector (Rule t)
+  -> Result String (Vector (Int, Re))
+patterns reader variants skips = V.foldl (collectRule reader) (Ok V.empty) (V.append variants skips)
 
 collectRule
    : {t : Type}
+  -> (String -> Result String Re)
   -> Result String (Vector (Int, Re))
   -> Rule t
   -> Result String (Vector (Int, Re))
-collectRule acc rule =
+collectRule reader acc rule =
   case acc of
     Err why -> Err why
     Ok res ->
-      case patternOfRule rule of
+      case patternOfRule reader rule of
         Err why -> Err why
         Ok re -> Ok (V.pushBack res (V.len res, re))
 
 -- A rule's pattern: a literal is text to match exactly, a regex is a pattern.
-patternOfRule : {t : Type} -> Rule t -> Result String Re
-patternOfRule (RVariant True text _ _) =
-  case parse (quoted text) of
+patternOfRule : {t : Type} -> (String -> Result String Re) -> Rule t -> Result String Re
+patternOfRule reader (RVariant True text _ _) =
+  case reader (quoted text) of
     Err why -> Err ("a `literal` that cannot be matched: " ++ why)
     Ok re -> Ok re
-patternOfRule (RVariant False pattern _ _) =
-  case parse pattern of
+patternOfRule reader (RVariant False pattern _ _) =
+  case reader pattern of
     Err why -> Err ("a `regex` that is not a pattern: " ++ why)
     Ok re -> Ok re
-patternOfRule (RSkip pattern) =
-  case parse pattern of
+patternOfRule reader (RSkip pattern) =
+  case reader pattern of
     Err why -> Err ("a `skipping` pattern that is not a pattern: " ++ why)
     Ok re -> Ok re
 
