@@ -1,0 +1,44 @@
+-- A lexer written to stand on its own, as one checked into a project that
+-- does not depend on Scythe: `@runtime` names the module its code calls in
+-- place of `Scythe.Scan` (`Runtime.idl` here, a copy of the pieces needed),
+-- and `@entry` names the entry points to write -- here `nextKind`,
+-- `nextKindBefore` and `reachKind`, and nothing the others would need. The
+-- generator reads the same two lines above a declaration's `data`.
+
+use Scythe.Derive (deriveLexer)
+use Calc.Runtime (Lexed, Error, token, errorAt)
+use Std.Maybe as M
+use Std.Test (assertEq)
+
+@derive(Lexer, PartialEq, Debug)
+@runtime("Calc.Runtime")
+@entry("next")
+@entry("nextBefore")
+@entry("reach")
+@pub
+data Kind
+  = @regex("[ ]+") @skip Space
+    | @token("let") Let
+    | @regex("[a-z]+") Name
+    | @regex("[0-9]+") Digits
+
+kindAt : Result Error (Maybe (Lexed Kind)) -> Maybe Kind
+kindAt (Ok found) = M.map kindOf found
+kindAt (Err _) = Nothing
+
+kindOf : Lexed Kind -> Kind
+kindOf l = token l
+
+@test
+aLexerOverItsOwnRuntimeLexes : () -> () ! Test
+aLexerOverItsOwnRuntimeLexes u =
+  let
+    _ = assertEq (kindAt (nextKind "let x" 0)) (Just Kind.Let) "the keyword"
+    _ = assertEq (kindAt (nextKind "let x" 3)) (Just Kind.Name) "past the space"
+    _ = assertEq (kindAt (nextKindBefore "letter" 0 3)) (Just Kind.Let) "cut short"
+    _ = assertEq (reachKind "letter" 0) 6 "how far it reads"
+  in assertEq (stoppedAt (nextKind "?" 0)) 0 "and where it stops, in the runtime's own error"
+
+stoppedAt : Result Error (Maybe (Lexed Kind)) -> Int
+stoppedAt (Err e) = errorAt e
+stoppedAt (Ok _) = 0 - 1
