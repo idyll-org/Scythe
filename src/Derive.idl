@@ -20,9 +20,11 @@
 -- same `patterns` and `written`.
 --
 -- `@utf8` on the type reads its patterns over characters (`parseUtf8`). A
--- pattern that is not one, or a variant with no pattern, is reported at that
--- variant. `@entry("…")` and `@runtime("…")` on the type say what to write, as
--- they do for the generator (`Gen.optionsOf`).
+-- pattern that is not one, or a variant with no pattern that is not marked
+-- `@virtual`, is reported at that variant. A `@virtual` variant is one the
+-- lexer never makes -- code beside it does -- so it takes any fields.
+-- `@entry("…")` and `@runtime("…")` on the type say what to write, as they do
+-- for the generator (`Gen.optionsOf`).
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -41,7 +43,7 @@ use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
 use Scythe.Regex (Re)
-use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, optionsOf, writtenWith)
+use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, virtualOf, optionsOf, writtenWith)
 
 @pub
 deriveLexer : Data -> List Decl ! Elab
@@ -71,13 +73,32 @@ skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a p
 variantsOf : (String -> Result String Re) -> List Ctor -> List (Vector TokenTree) ! Elab
 variantsOf reader Nil = Nil
 variantsOf reader (CtorSig attrs name ty :: rest) =
-  E.failAt name "a token is a variant given by its fields, `Number String`"
+  if E.hasAttr "virtual" attrs
+    then virtualVariant reader attrs name rest
+    else E.failAt name "a token is a variant given by its fields, `Number String`"
 variantsOf reader (Ctor attrs name fields :: rest) =
+  if E.hasAttr "virtual" attrs
+    then virtualVariant reader attrs name rest
+    else let
+      v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
+    in case patternOfWith reader v of
+      Err why -> E.failAt name why
+      Ok re -> v :: variantsOf reader rest
+
+-- A `@virtual` variant: the lexer never makes it, so it may have whatever
+-- fields it likes, and only its name is passed on, for its number.
+virtualVariant
+   : (String -> Result String Re)
+  -> List Attr
+  -> String
+  -> List Ctor
+  -> List (Vector TokenTree) ! Elab
+virtualVariant reader attrs name rest =
   let
-    v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
-  in case patternOfWith reader v of
+    v = V.fromList (L.append (attrTrees attrs) (Word name :: Nil))
+  in case virtualOf v of
     Err why -> E.failAt name why
-    Ok re -> v :: variantsOf reader rest
+    Ok _ -> v :: variantsOf reader rest
 
 -- The type's attributes that say what to write: `@entry("…")`, `@runtime("…")`.
 isOption : Attr -> Bool
