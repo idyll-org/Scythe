@@ -74,16 +74,16 @@ oldLex table input = oldScan table oldSkip idOnly input
 kinds : Vector (Rule Kind)
 kinds =
   V.fromList #[
-    literal "+" Kind.KPlus,
-    literal "-" Kind.KMinus,
-    literal "*" Kind.KStar,
-    literal "/" Kind.KSlash,
-    literal "=" Kind.KEquals,
-    literal "(" Kind.KLParen,
-    literal ")" Kind.KRParen,
-    literal "let" Kind.KLet,
-    regex "[0-9]+(\\.[0-9]+)?" Kind.KNumber,
-    regex "[a-zA-Z_][a-zA-Z0-9_]*" Kind.KIdent,
+    literal "+" Kind.Plus,
+    literal "-" Kind.Minus,
+    literal "*" Kind.Star,
+    literal "/" Kind.Slash,
+    literal "=" Kind.Equals,
+    literal "(" Kind.LParen,
+    literal ")" Kind.RParen,
+    literal "let" Kind.Let,
+    regex "[0-9]+(\\.[0-9]+)?" Kind.Number,
+    regex "[a-zA-Z_][a-zA-Z0-9_]*" Kind.Ident,
     skipping "[ \t\r\n]+",
     skipping "--[^\n]*"
   ]
