@@ -1,0 +1,66 @@
+-- What a lexer written by Scythe calls, for one that is checked in where
+-- Scythe is not a dependency: `@runtime("Calc.Runtime")` on the type names
+-- this module in place of `Scythe.Scan`. It is `Scythe.Scan`'s own pieces,
+-- copied, and needs nothing but Std; copy it, and keep the pieces the entry
+-- points you write call (see the README). From Scythe: MIT or Apache-2.0, at
+-- your option (its COPYRIGHT says more).
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Yield (Yield, yield)
+
+-- A token and where it was found, in bytes.
+@pub
+@derive(PartialEq, Debug)
+data Lexed a = Lexed a Int Int
+
+@pub
+token : {a : Type} -> Lexed a -> a
+token (Lexed t _ _) = t
+
+-- Where a scan gave up.
+@pub
+@derive(PartialEq, Debug)
+data Error = Unexpected Int
+
+use Error.*
+
+@pub
+errorAt : Error -> Int
+errorAt (Unexpected at) = at
+
+-- `lex…All`
+@pub
+noTokens : {a : Type} -> Vector (Lexed a)
+noTokens = V.empty
+
+@pub
+pushToken : {a : Type} -> Vector (Lexed a) -> a -> Int -> Int -> Vector (Lexed a)
+pushToken sofar t at upto = V.pushBack sofar (Lexed t at upto)
+
+-- `lex…All`, `fold…`, `next…`
+@pub
+scanned : {a : Type} -> a -> Result Error a
+scanned x = Ok x
+
+@pub
+stuckAt : {a : Type} -> Int -> Result Error a
+stuckAt at = Err (Unexpected at)
+
+-- `next…`, `next…Before`
+@pub
+found : {a : Type} -> a -> Int -> Int -> Result Error (Maybe (Lexed a))
+found t at upto = Ok (Just (Lexed t at upto))
+
+@pub
+ended : {a : Type} -> () -> Result Error (Maybe (Lexed a))
+ended u = Ok Nothing
+
+-- `lex…`
+@pub
+yieldFound : {a : Type} -> a -> Int -> Int -> () ! Yield (Result Error (Lexed a))
+yieldFound t at upto = yield (Ok (Lexed t at upto))
+
+@pub
+yieldStuck : {a : Type} -> Int -> () ! Yield (Result Error (Lexed a))
+yieldStuck at = yield (Err (Unexpected at))

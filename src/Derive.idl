@@ -12,16 +12,19 @@
 --       | @regex("[0-9]+") Number String
 --
 -- writes beside `Token` what the generator writes into a module of its own:
--- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken` and `reachToken`, and
--- the state functions behind them. It is the same code from the same
--- automaton: the derive reads `@token`, `@regex` and `@skip` off the
--- declaration the compiler gives it, as the generator reads them off the
--- declaration's text, and hands them to the same `patterns` and `written`.
+-- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`,
+-- `nextTokenBefore` and `reachTokenBefore`, and the state functions behind
+-- them. It is the same code from the same automaton: the derive reads
+-- `@token`, `@regex` and `@skip` off the declaration the compiler gives it, as
+-- the generator reads them off the declaration's text, and hands them to the
+-- same `patterns` and `written`.
 --
 -- A pattern that is not one, or a variant with no pattern, is reported at
 -- that variant. `@strict` on the type checks the declaration against logos's
 -- rule for two patterns that match the same text (see `Gen.strictly`), with
--- `@priority(n)` on a variant as logos's `priority = n`.
+-- `@priority(n)` on a variant as logos's `priority = n`. `@entry("…")` and
+-- `@runtime("…")` on the type say what to write, as they do for the generator
+-- (`Gen.optionsOf`).
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -39,7 +42,7 @@ use Std.Elab as E
 use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
-use Scythe.Gen (patterns, patternOf, strictly, written)
+use Scythe.Gen (Options, patterns, patternOf, strictly, optionsOf, writtenWith)
 
 @pub
 deriveLexer : Data -> List Decl ! Elab
@@ -50,13 +53,14 @@ deriveLexer d =
     variants = V.fromList (variantsOf (E.dataCtors d))
   in if not (L.isEmpty (E.dataParams d))
     then E.failAt name "a token type takes no parameters"
-    else case patterns variants skips of
-      Err why -> E.fail why
-      Ok res ->
+    else case (patterns variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
+      (Err why, _) -> E.fail why
+      (_, Err why) -> E.failAt name why
+      (Ok res, Ok options) ->
         case (if E.hasAttr "strict" (E.dataAttrs d) then strictly variants skips res else Ok ()) of
           Err why -> E.failAt name why
           Ok _ ->
-            Source (visible (E.dataVisibility d) (written name skips variants (compile res))) :: Nil
+            Source (visible (E.dataVisibility d) (writtenWith options name skips variants (compile res))) :: Nil
 
 -- The type's own `@skip("…")` patterns.
 skipPatterns : List (List Lit) -> List String ! Elab
@@ -77,6 +81,10 @@ variantsOf (Ctor attrs name fields :: rest) =
   in case patternOf v of
     Err why -> E.failAt name why
     Ok re -> v :: variantsOf rest
+
+-- The type's attributes that say what to write: `@entry("…")`, `@runtime("…")`.
+isOption : Attr -> Bool
+isOption a = E.attrName a == "entry" or E.attrName a == "runtime"
 
 attrTrees : List Attr -> List TokenTree ! Elab
 attrTrees Nil = Nil
