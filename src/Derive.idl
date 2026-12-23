@@ -77,14 +77,13 @@ skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a p
 -- wrong is reported at the variant it is wrong in.
 variantsOf : (String -> Result String Re) -> List Ctor -> List (Vector TokenTree) ! Elab
 variantsOf reader Nil = Nil
-variantsOf reader (E.Ctor.Sig attrs name ty :: rest) =
-  if E.hasAttr "virtual" attrs
-    then virtualVariant reader attrs name rest
-    else E.failAt name "a token is a variant given by its fields, `Number String`"
-variantsOf reader (Ctor attrs name fields :: rest) =
-  if E.hasAttr "virtual" attrs
-    then virtualVariant reader attrs name rest
-    else let
+variantsOf reader (E.Ctor.Sig attrs name ty :: rest)
+  | E.hasAttr "virtual" attrs = virtualVariant reader attrs name rest
+  | otherwise = E.failAt name "a token is a variant given by its fields, `Number String`"
+variantsOf reader (Ctor attrs name fields :: rest)
+  | E.hasAttr "virtual" attrs = virtualVariant reader attrs name rest
+  | otherwise =
+    let
       v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
     in case patternOfWith reader v of
       Err why -> E.failAt name why

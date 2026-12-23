@@ -187,8 +187,9 @@ escapeAll Nil = Nil
 escapeAll (c :: rest) = escaped c :: escapeAll rest
 
 escaped : Char -> String
-escaped c =
-  if V.elem (charCode c) metaBytes then "\\" ++ S.fromChars (c :: Nil) else S.fromChars (c :: Nil)
+escaped c
+  | V.elem (charCode c) metaBytes = "\\" ++ S.fromChars (c :: Nil)
+  | otherwise = S.fromChars (c :: Nil)
 
 metaBytes : Vector Int
 metaBytes = V.fromList #[40, 41, 91, 93, 123, 125, 46, 42, 43, 63, 124, 94, 36, 92, 45]
@@ -218,10 +219,10 @@ lex lx input u = streamFrom lx input (stringByteLength input) 0
 
 @terminating
 streamFrom : {t : Type} -> Lexer t -> String -> Int -> Int -> () ! Yield (Result Error (Lexed t))
-streamFrom lx input n at =
-  if at >= n
-    then ()
-    else let
+streamFrom lx input n at
+  | at >= n = ()
+  | otherwise =
+    let
       r = matchFrom (lexerDfa lx) input at
       id = matchId r
       upto = matchEnd r
@@ -247,10 +248,10 @@ goFrom
   -> Int
   -> Vector (Lexed t)
   -> Result Error (Vector (Lexed t))
-goFrom lx input n at sofar =
-  if at >= n
-    then Ok sofar
-    else let
+goFrom lx input n at sofar
+  | at >= n = Ok sofar
+  | otherwise =
+    let
       r = matchFrom (lexerDfa lx) input at
       id = matchId r
       upto = matchEnd r
@@ -282,10 +283,10 @@ foldLexFrom
   -> Int
   -> b
   -> Result Error b ! e
-foldLexFrom lx f input n at acc =
-  if at >= n
-    then Ok acc
-    else let
+foldLexFrom lx f input n at acc
+  | at >= n = Ok acc
+  | otherwise =
+    let
       r = matchFrom (lexerDfa lx) input at
       id = matchId r
       upto = matchEnd r
@@ -312,10 +313,10 @@ nextBefore lx input at end = nextFrom lx input (bounded input end) at
 
 @terminating
 nextFrom : {t : Type} -> Lexer t -> String -> Int -> Int -> Result Error (Maybe (Lexed t))
-nextFrom lx input n at =
-  if at >= n
-    then Ok Nothing
-    else let
+nextFrom lx input n at
+  | at >= n = Ok Nothing
+  | otherwise =
+    let
       r = matchFromBefore (lexerDfa lx) input at n
       id = matchId r
       upto = matchEnd r
