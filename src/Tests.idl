@@ -242,6 +242,12 @@ unwrapTokens : {a : Type} -> Result Error (Vector (Lexed a)) -> Vector (Lexed a)
 unwrapTokens (Ok v) = v
 unwrapTokens (Err _) = V.empty
 
+-- `token` at this one type: handed to `map` as it is, a polymorphic function is
+-- taken to have the effects of the test it is called in (Idyll at
+-- idyll-org/Idyll@1e374ca), which a test's `! Test` then refuses.
+tokenOf : Lexed (Int, String) -> (Int, String)
+tokenOf l = token l
+
 pairOf : Int -> String -> (Int, String)
 pairOf id text = (id, text)
 
@@ -257,7 +263,7 @@ aScanIsEveryTokenInOrder u =
   let
     d = dfaOf #[(0, "[0-9]+"), (1, "\\+"), (2, " +")]
     out = scan d (arrayFromList #[2]) pairOf "1 + 23"
-  in assertEq (V.map token (unwrapTokens out)) (vec #[
+  in assertEq (V.map tokenOf (unwrapTokens out)) (vec #[
     (0, "1"),
     (1, "+"),
     (0, "23")

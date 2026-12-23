@@ -64,6 +64,12 @@ aStreamIsReadOnlyAsFarAsItIsAsked u =
 placed : Lexed Token -> (Token, Int, Int)
 placed l = (token l, start l, stop l)
 
+-- `token` at this one type. Handed to `map` as it is, a polymorphic function
+-- is taken to have the effects of the test it is called in (Idyll at
+-- idyll-org/Idyll@1e374ca), which a test's `! Test` then refuses.
+tokenOf : Lexed Token -> Token
+tokenOf l = token l
+
 placedOr : Result Error (Lexed Token) -> (Token, Int, Int)
 placedOr (Ok l) = placed l
 placedOr (Err _) = (Token.Minus, 0, 0)
@@ -91,12 +97,12 @@ theNextTokenIsReadFromAnyOffset : () -> () ! Test
 theNextTokenIsReadFromAnyOffset u =
   let
     input = "let x = 4 -- four\n  + y"
-    _ = assertEq (M.map token (unwrap (nextToken input 0))) (Just Token.Let) "the first"
+    _ = assertEq (M.map tokenOf (unwrap (nextToken input 0))) (Just Token.Let) "the first"
     _ =
       assertEq (M.map placed (unwrap (nextToken input 8))) (Just (Token.Number "4", 8, 9)) "from the middle"
     _ =
-      assertEq (M.map token (unwrap (nextToken input 9))) (Just Token.Plus) "past a comment and a line"
-  in assertEq (M.map token (unwrap (nextToken input 23))) Nothing "nothing at the end"
+      assertEq (M.map tokenOf (unwrap (nextToken input 9))) (Just Token.Plus) "past a comment and a line"
+  in assertEq (M.map tokenOf (unwrap (nextToken input 23))) Nothing "nothing at the end"
 
 -- `reachToken` is how far the machine reads: the longest match, or where it
 -- gave up when nothing matches, as logos spans the error it makes.
