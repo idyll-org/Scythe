@@ -9,7 +9,6 @@ use Std.Elab.Data.*
 use Std.Elab.Decl.*
 use Std.Elab.Ctor.*
 use Std.Elab.Attr.*
-use Std.Elab.Lit.*
 use Std.Elab.Term.*
 use Std.Elab.Name.*
 use Std.Elab.Failure.*
@@ -21,7 +20,7 @@ use Scythe.Gen (patterns, written)
 use Scythe.Derive (deriveLexer)
 
 attr : String -> String -> Attr
-attr name s = Attr name (LStr s :: Nil)
+attr name s = Attr name (E.Lit.Str s :: Nil)
 
 text : Term
 text = Var (Local "String")
