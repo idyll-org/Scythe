@@ -12,11 +12,12 @@
 --       | @regex("[0-9]+") Number String
 --
 -- writes beside `Token` what the generator writes into a module of its own:
--- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken` and `reachToken`, and
--- the state functions behind them. It is the same code from the same
--- automaton: the derive reads `@token`, `@regex` and `@skip` off the
--- declaration the compiler gives it, as the generator reads them off the
--- declaration's text, and hands them to the same `patterns` and `written`.
+-- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`,
+-- `nextTokenBefore` and `reachTokenBefore`, and the state functions behind
+-- them. It is the same code from the same automaton: the derive reads
+-- `@token`, `@regex` and `@skip` off the declaration the compiler gives it, as
+-- the generator reads them off the declaration's text, and hands them to the
+-- same `patterns` and `written`.
 --
 -- A pattern that is not one, or a variant with no pattern, is reported at
 -- that variant.

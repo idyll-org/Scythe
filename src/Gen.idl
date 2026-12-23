@@ -12,9 +12,10 @@
 -- `lexToken`, the tokens as a stream that `Std.Stream` consumes, one at a
 -- time as they are read; `lexTokenAll : String -> Result Error (Vector
 -- (Lexed Token))`, all of them at once; `foldToken`, the tokens one at a time
--- into an accumulator; and `nextToken` and `reachToken`. A variant with a
--- `String` field is given the text that matched it; one with no fields is
--- given nothing.
+-- into an accumulator; `nextToken` and `reachToken`; and `nextTokenBefore`
+-- and `reachTokenBefore`, which read no further than a given byte. A variant
+-- with a `String` field is given the text that matched it; one with no fields
+-- is given nothing.
 --
 -- What is written is logos's shape rather than a table and a loop over it:
 --
@@ -373,8 +374,52 @@ written name skips variants d =
     t,
     "Classes ",
     t,
-    "Loops input (stringByteLength input) at 0 / 65536\n"
+    "Loops input (stringByteLength input) at 0 / 65536\n\n",
+    "-- `next",
+    name,
+    "` as if `input` stopped at byte `end`: nothing at `end` or after it is\n",
+    "-- read, so a part of a text is lexed where it is, without cutting it out.\n",
+    "@pub\n",
+    "next",
+    name,
+    "Before : String -> Int -> Int -> Result Scythe.Scan.Error (Maybe (",
+    tokenT,
+    "))\n",
+    "next",
+    name,
+    "Before input at end = ",
+    t,
+    "Next ",
+    t,
+    "Classes ",
+    t,
+    "Loops input (",
+    stopAt,
+    ") at\n\n",
+    "-- `reach",
+    name,
+    "` reading no byte at `end` or after it.\n",
+    "@pub\n",
+    "reach",
+    name,
+    "Before : String -> Int -> Int -> Int\n",
+    "reach",
+    name,
+    "Before input at end = ",
+    t,
+    "S0 ",
+    t,
+    "Classes ",
+    t,
+    "Loops input (",
+    stopAt,
+    ") at 0 / 65536\n"
   ]
+
+-- Where a walk told to stop at `end` stops: there, or at the end of the input
+-- if that comes first, so that no byte past it is ever asked for.
+stopAt : String
+stopAt = "if end < stringByteLength input then end else stringByteLength input"
 
 -- The opening every scanning loop shares: one walk of the machine from `at`.
 loopHead : String -> String
