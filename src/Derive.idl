@@ -35,7 +35,6 @@ use Std.Collections.List as L
 use Std.String as S
 use Std.Elab (Data, Decl, Elab, Ctor, Attr, Lit, Term, Visibility)
 use Std.Elab.Decl.*
-use Std.Elab.Lit.*
 use Std.Elab.Attr.*
 use Std.Elab.Ctor.*
 use Std.Elab.Term.*
@@ -70,7 +69,7 @@ deriveLexer d =
 -- The type's own `@skip("…")` patterns.
 skipPatterns : List (List Lit) -> List String ! Elab
 skipPatterns Nil = Nil
-skipPatterns ((LStr s :: Nil) :: rest) = s :: skipPatterns rest
+skipPatterns ((E.Lit.Str s :: Nil) :: rest) = s :: skipPatterns rest
 skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a pattern to leave out"
 
 -- Each variant as the generator reads it: its attributes, its name and its
@@ -78,7 +77,7 @@ skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a p
 -- wrong is reported at the variant it is wrong in.
 variantsOf : (String -> Result String Re) -> List Ctor -> List (Vector TokenTree) ! Elab
 variantsOf reader Nil = Nil
-variantsOf reader (CtorSig attrs name ty :: rest) =
+variantsOf reader (E.Ctor.Sig attrs name ty :: rest) =
   if E.hasAttr "virtual" attrs
     then virtualVariant reader attrs name rest
     else E.failAt name "a token is a variant given by its fields, `Number String`"
@@ -113,9 +112,9 @@ isOption a = E.attrName a == "entry" or E.attrName a == "runtime"
 attrTrees : List Attr -> List TokenTree ! Elab
 attrTrees Nil = Nil
 attrTrees (Attr a Nil :: rest) = Punct "@" :: Word a :: attrTrees rest
-attrTrees (Attr a (LStr s :: Nil) :: rest) =
+attrTrees (Attr a (E.Lit.Str s :: Nil) :: rest) =
   Punct "@" :: Word a :: Group (V.singleton (Str s)) :: attrTrees rest
-attrTrees (Attr "priority" (LInt n :: Nil) :: rest) =
+attrTrees (Attr "priority" (E.Lit.Int n :: Nil) :: rest) =
   Punct "@" :: Word "priority" :: Group (V.singleton (Word (showInt n))) :: attrTrees rest
 attrTrees (Attr a other :: rest) =
   E.fail (if a == "priority"

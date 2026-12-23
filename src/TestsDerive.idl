@@ -9,7 +9,6 @@ use Std.Elab.Data.*
 use Std.Elab.Decl.*
 use Std.Elab.Ctor.*
 use Std.Elab.Attr.*
-use Std.Elab.Lit.*
 use Std.Elab.Term.*
 use Std.Elab.Name.*
 use Std.Elab.Failure.*
@@ -21,7 +20,7 @@ use Scythe.Gen (patterns, written)
 use Scythe.Derive (deriveLexer)
 
 attr : String -> String -> Attr
-attr name s = Attr name (LStr s :: Nil)
+attr name s = Attr name (E.Lit.Str s :: Nil)
 
 text : Term
 text = Var (Local "String")
@@ -84,7 +83,7 @@ aVariantWithoutAPatternIsReportedThere u =
 aStrictTypeIsCheckedAgainstLogossRule : () -> () ! Test
 aStrictTypeIsCheckedAgainstLogossRule u =
   let
-    name = \ps -> Ctor (Attr "regex" (LStr "[a-z]+" :: Nil) :: ps) "Name" Nil
+    name = \ps -> Ctor (Attr "regex" (E.Lit.Str "[a-z]+" :: Nil) :: ps) "Name" Nil
     hex = Ctor (attr "regex" "[a-c]+" :: Nil) "Hex" Nil
     strict = Attr "strict" Nil :: Nil
     _ =
@@ -94,7 +93,7 @@ aStrictTypeIsCheckedAgainstLogossRule u =
             _ = assertEq at (Just "T") "at the type"
           in assertTrue (S.contains "at priority 2" why) why
         Ok _ -> assertTrue False "a tie should have been refused"
-  in case derived (Data strict Public "T" Nil (name (Attr "priority" (LInt 3 :: Nil) :: Nil) :: hex :: Nil)) of
+  in case derived (Data strict Public "T" Nil (name (Attr "priority" (E.Lit.Int 3 :: Nil) :: Nil) :: hex :: Nil)) of
     Ok code -> assertTrue (S.contains "T.Name" code) "settled by `@priority`"
     Err (Failure at why) -> assertTrue False why
 
@@ -105,7 +104,7 @@ aVirtualVariantTakesAnyFields : () -> () ! Test
 aVirtualVariantTakesAnyFields u =
   let
     hole = Ctor (Attr "virtual" Nil :: Nil) "Hole" (Var (Local "Int") :: Nil)
-    sig = CtorSig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
+    sig = E.Ctor.Sig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
     plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil
   in case derived (Data Nil Public "T" Nil (hole :: sig :: plus :: Nil)) of
     Ok code ->
