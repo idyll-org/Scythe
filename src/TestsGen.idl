@@ -169,6 +169,17 @@ whatIsWrittenIsWhatItRunsOn u =
             _ = assertTrue (S.contains "Token.Plus" out) "a constructor with no text"
           in assertTrue (S.contains "(Token.Number (stringSlice input at upto))" out) "and one with it"
 
+@test
+theBoundedEntryPointsAreWritten : () -> () ! Test
+theBoundedEntryPointsAreWritten u =
+  case generate declaredText of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ =
+          assertTrue (S.contains "nextTokenBefore : String -> Int -> Int -> Result Scythe.Scan.Error (Maybe (Scythe.Scan.Lexed Token))" out) "the next token before an end"
+      in assertTrue (S.contains "reachTokenBefore : String -> Int -> Int -> Int" out) "and how far the machine reads before it"
+
 starOf : Int -> (Int, Re)
 starOf b = (b - 97, Star (Lit b))
 
@@ -187,15 +198,16 @@ litOf : Int -> (Int, Re)
 litOf b = (b - 1, Lit b)
 
 -- 127 bytes told apart make 128 classes, which do not fit a byte of a string
--- below 128: the class table is written as numbers instead.
+-- below 128: the class table takes two bytes, of seven bits each, to a class.
 @test
-tooManyClassesForAByteAreKeptAsNumbers : () -> () ! Test
-tooManyClassesForAByteAreKeptAsNumbers u =
+tooManyClassesForAByteTakeTwo : () -> () ! Test
+tooManyClassesForAByteTakeTwo u =
   let
     d = compile (V.map litOf (V.range 1 128))
     out = written "W" V.empty V.empty d
-    _ = assertTrue (S.contains "scytheWClasses = Scythe.Automaton.readInts" out) "read as numbers"
-  in assertTrue (S.contains "arrayGetOr 0 c b" out) "and looked up in an array"
+    _ = assertTrue (S.contains "scytheWClasses : String" out) "still a string"
+    _ = assertTrue (not (S.contains "Scythe.Automaton" out)) "needing nothing to read it back"
+  in assertTrue (S.contains "stringByteAt c (2 * b) * 128 + stringByteAt c (2 * b + 1)" out) "two bytes to a class"
 
 @test
 aFewClassesArePackedIntoAString : () -> () ! Test
@@ -252,6 +264,63 @@ aModuleIsGeneratedFromADeclaration u =
           assertTrue (S.contains "data Token\n  = Plus\n  | Number String\n" out) "the type, without its attributes"
         _ = assertTrue (S.contains "@derive(PartialEq, Debug)" out) "comparable and printable"
       in assertTrue (S.contains "lexTokenAll : String -> Result Scythe.Scan.Error (Std.Collections.Vector.Vector (Scythe.Scan.Lexed Token))" out) "and its lexer"
+
+-- --- what to write: `@entry` and `@runtime` -----------------------------------------
+
+withHeading : String -> String
+withHeading heading =
+  heading ++ "\ndata Token\n  = @token(\"+\") Plus\n  | @regex(\"[0-9]+\") Number String\n"
+
+@test
+onlyTheEntryPointsAskedForAreWritten : () -> () ! Test
+onlyTheEntryPointsAskedForAreWritten u =
+  case generate (withHeading "@entry(\"next\")\n@entry(\"reach\")") of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ =
+          assertTrue (S.contains "\nnextToken : " out and S.contains "\nreachToken : " out) "the two asked for"
+        _ =
+          assertTrue (not (S.contains "lexToken" out or S.contains "foldToken" out or S.contains "nextTokenBefore" out)) "and no others"
+        _ =
+          assertTrue (not (S.contains "scytheTokenGo" out or S.contains "scytheTokenFold" out or S.contains "scytheTokenStream" out)) "nor what only those need"
+      in assertTrue (S.contains "scytheTokenMake" out and S.contains "scytheTokenNext " out) "but what `next` needs"
+
+@test
+reachAloneNeedsNoTokens : () -> () ! Test
+reachAloneNeedsNoTokens u =
+  case generate (withHeading "@entry(\"reach\")") of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ = assertTrue (S.contains "\nreachToken : " out) "the one asked for"
+      in assertTrue (not (S.contains "scytheTokenMake" out or S.contains "Scythe.Scan" out)) "and nothing that makes or carries a token"
+
+@test
+theRuntimeIsTheModuleNamed : () -> () ! Test
+theRuntimeIsTheModuleNamed u =
+  case generate (withHeading "@runtime(\"My.Lexing\")") of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ = assertTrue (not (S.contains "Scythe." out)) "nothing of Scythe's is named"
+        _ =
+          assertTrue (S.contains "nextToken : String -> Int -> Result My.Lexing.Error (Maybe (My.Lexing.Lexed Token))" out) "the types are the runtime's"
+      in assertTrue (S.contains "My.Lexing.found (" out) "and so are the helpers"
+
+@test
+aBadEntryOrRuntimeIsSaid : () -> () ! Test
+aBadEntryOrRuntimeIsSaid u =
+  let
+    _ =
+      assertTrue (S.contains "`@entry(\"tokens\")` is no entry point" (errText (generate (withHeading "@entry(\"tokens\")")))) "an unknown entry point"
+    _ =
+      assertTrue (S.contains "one `@runtime" (errText (generate (withHeading "@runtime(\"A\")\n@runtime(\"B\")")))) "two runtimes"
+  in assertTrue (S.contains "names a module" (errText (generate (withHeading "@runtime(\"\")")))) "an empty one"
+
+errText : Result String String -> String
+errText (Err why) = why
+errText (Ok _) = ""
 
 @test
 whatIsWrongWithADeclarationIsSaid : () -> () ! Test
