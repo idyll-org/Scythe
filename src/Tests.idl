@@ -6,9 +6,9 @@ use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re, parse, parseUtf8, utf8Of, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, parseUtf8, utf8Of, priority, digits, wordBytes, spaces)
 use Scythe.Regex.Re.*
-use Scythe.Automaton (Dfa, compile, longest, next, readInts, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
+use Scythe.Automaton (Dfa, compile, overlaps, longest, next, readInts, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 use Scythe.Automaton.Dfa.*
 use Scythe.Scan (Lexed, Error, scan, token, start, stop)
 use Scythe.Scan.Error.*
@@ -235,6 +235,39 @@ aWrittenTableWalksTheSameWay u =
         (dfaClasses d)
     _ = assertEq (longest rebuilt "let") (longest d "let") "the keyword"
   in assertEq (longest rebuilt "letter") (longest d "letter") "and the identifier"
+
+-- --- logos's priorities, and where patterns overlap --------------------------------
+
+priorityOf : String -> Int
+priorityOf text = priority (orEmpty (parse text))
+
+-- logos's `Pattern::priority`: 2 a character, 2 a class, summed along, the
+-- least of the branches, nothing for what may be left out.
+@test
+aPatternsPriorityIsLogoss : () -> () ! Test
+aPatternsPriorityIsLogoss u =
+  let
+    _ = assertEq (priorityOf "let") 6 "three characters"
+    _ = assertEq (priorityOf "\u{221e}") 2 "one character of three bytes"
+    _ = assertEq (priorityOf "[a-z]+") 2 "a class, once at least"
+    _ = assertEq (priorityOf "[A-Z][A-Za-z0-9_']*") 2 "a class, then as many as you like"
+    _ = assertEq (priorityOf "[1-9][0-9]*|0") 2 "the least of the branches"
+    _ = assertEq (priorityOf "a?") 0 "what may be left out"
+  in assertEq (priorityOf "\"([^\"]|\\\\.)*\"") 4 "a string literal: its two quotes"
+
+@test
+patternsThatMatchTheSameTextOverlap : () -> () ! Test
+patternsThatMatchTheSameTextOverlap u =
+  let
+    res = V.map parsed (V.fromList #[(0, "let"), (1, "[a-z]+"), (2, "[0-9]+")])
+    _ =
+      assertEq (overlaps res) (vec #[
+        (vec #[0, 1], vec #[108, 101, 116])
+      ]) "`let` both ways, and that text"
+  in assertEq (overlaps (V.map parsed (V.fromList #[
+    (0, "[a-z]+"),
+    (1, "[0-9]+")
+  ]))) V.empty "none where none do"
 
 -- --- over characters (`parseUtf8`) -------------------------------------------------
 

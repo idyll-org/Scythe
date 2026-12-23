@@ -14,9 +14,9 @@
 --     `reachBefore`.
 
 @pub
-use Scythe.Regex (Re, parse, parseUtf8, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, parseUtf8, priority, digits, wordBytes, spaces)
 @pub
-use Scythe.Automaton (readInts, Dfa, compile, longest, longestFrom, matchFrom, matchFromBefore, reachFrom, reachFromBefore, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
+use Scythe.Automaton (readInts, Dfa, compile, overlaps, longest, longestFrom, matchFrom, matchFromBefore, reachFrom, reachFromBefore, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 @pub
 use Scythe.Scan (Lexed, Error, scan, foldScan, token, start, stop, errorAt, noTokens, pushToken, scanned, stuckAt, found, ended, yieldFound, yieldStuck)
 @pub

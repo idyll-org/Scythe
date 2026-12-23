@@ -286,15 +286,35 @@ letterRun letters i = case V.getOr (0, 0) letters i of (lo, hi) -> V.replicate (
 @pub
 compile : Vector (Int, Re) -> Dfa
 compile patterns =
-  let
-    start = Nfa (V.singleton V.empty) (V.singleton V.empty)
-  in case V.foldl addPattern (start, V.empty) patterns of
+  case V.foldl addPattern (start, V.empty) patterns of
     (n, ends) ->
       case subset n ends of
-        (moves, accepts) ->
+        (moves, accepts, _, _) ->
           case prune moves accepts of
             (moves1, accepts1) ->
               case minimize moves1 accepts1 of (moves2, accepts2) -> tabulate moves2 accepts2
+
+start : Nfa
+start = Nfa (V.singleton V.empty) (V.singleton V.empty)
+
+-- Where two patterns or more match the same text: for each state of the
+-- machine `patterns` make in which more than one of them accepts, the ones
+-- that do, by number, and the shortest text that leads there, as bytes.
+--
+-- `compile` takes the earliest of them, and says nothing; logos takes the one
+-- of highest priority, and refuses a machine where two share it. This is what
+-- both are deciding between, for a check of either (`Gen`'s `@strict`).
+@pub
+overlaps : Vector (Int, Re) -> Vector (Vector Int, Vector Int)
+overlaps patterns =
+  case V.foldl addPattern (start, V.empty) patterns of
+    (n, ends) ->
+      case subset n ends of
+        (_, _, sets, paths) ->
+          V.filter
+            (\o -> case o of (ids, _) -> V.len ids > 1)
+            (V.map (\i ->
+              (V.getOr V.empty sets i, V.getOr V.empty paths i)) (V.range 0 (V.len sets)))
 
 addPattern : (Nfa, Vector (Int, Int)) -> (Int, Re) -> (Nfa, Vector (Int, Int))
 addPattern (m, es) (id, re) =
@@ -310,27 +330,33 @@ data Ctx
     (Vector (Vector Int))
     (Vector Int)
     (Vector (Int, Int))
-    (Vector Int)
+    (Vector (Vector Int))
 
-subset : Nfa -> Vector (Int, Int) -> (Vector (Vector (Int, Int, Int)), Vector Int)
+-- The machine's moves and what each state accepts; and, beside them, every
+-- token each state accepts and the shortest text that reaches it, for
+-- `overlaps`.
+subset
+   : Nfa
+  -> Vector (Int, Int)
+  -> (Vector (Vector (Int, Int, Int)), Vector Int, Vector (Vector Int), Vector (Vector Int))
 subset n ends =
   let
     letters = alphabet n
     eclose = closures n
     first = V.getOr V.empty eclose 0
-    ctx = Ctx (nfaMoves n) eclose (letterIndex letters) letters (acceptsOf n ends)
-  in explore ctx (V.toList (V.singleton first)) (M.insert (key first) 0 M.empty) V.empty V.empty
+    ctx = Ctx (nfaMoves n) eclose (letterIndex letters) letters (acceptsAll n ends)
+  in explore ctx (V.toList (V.singleton first)) (M.insert (key first) 0 M.empty) V.empty V.empty V.empty (V.singleton V.empty)
 
--- What each state of the nondeterministic machine accepts: the earliest token
--- that ends there, or -1.
-acceptsOf : Nfa -> Vector (Int, Int) -> Vector Int
-acceptsOf n ends = V.foldl acceptStep (V.replicate (V.len (nfaEps n)) none) ends
+-- Every token that ends at each state of the nondeterministic machine.
+acceptsAll : Nfa -> Vector (Int, Int) -> Vector (Vector Int)
+acceptsAll n ends = V.foldl acceptStep (V.replicate (V.len (nfaEps n)) V.empty) ends
 
-acceptStep : Vector Int -> (Int, Int) -> Vector Int
-acceptStep acc (state, id) =
-  let was = V.getOr none acc state in if was < 0 or id < was then V.set acc state id else acc
+acceptStep : Vector (Vector Int) -> (Int, Int) -> Vector (Vector Int)
+acceptStep acc (state, id) = V.updateAt acc state (\ids -> V.pushBack ids id)
 
--- One state of the machine at a time, adding whatever it leads to.
+-- One state of the machine at a time, adding whatever it leads to. The states
+-- are taken in the order they are numbered, so the one being explored is
+-- number `V.len moves`, and the first text found to reach each is a shortest.
 @terminating
 explore
    : Ctx
@@ -338,38 +364,47 @@ explore
   -> HashMap String Int
   -> Vector (Vector (Int, Int, Int))
   -> Vector Int
-  -> (Vector (Vector (Int, Int, Int)), Vector Int)
-explore ctx Nil seen moves accepts = (moves, accepts)
-explore (Ctx nmoves eclose letterOf letters acc) (states :: rest) seen moves accepts =
+  -> Vector (Vector Int)
+  -> Vector (Vector Int)
+  -> (Vector (Vector (Int, Int, Int)), Vector Int, Vector (Vector Int), Vector (Vector Int))
+explore ctx Nil seen moves accepts sets paths = (moves, accepts, sets, paths)
+explore (Ctx nmoves eclose letterOf letters acc) (states :: rest) seen moves accepts sets paths =
   let
     ctx = Ctx nmoves eclose letterOf letters acc
     buckets = targets nmoves letterOf (V.len letters) states
-  in case V.foldl (exploreLetter eclose letters buckets) (V.empty, V.fromList rest, seen) (V.range 0 (V.len letters)) of
-    (rows, todo1, seen1) ->
-      explore ctx (V.toList todo1) seen1 (V.pushBack moves rows) (V.pushBack accepts (accepting acc states))
+    here = V.getOr V.empty paths (V.len moves)
+    ids = acceptedBy acc states
+  in case V.foldl (exploreLetter eclose letters buckets here) (V.empty, V.fromList rest, seen, paths) (V.range 0 (V.len letters)) of
+    (rows, todo1, seen1, paths1) ->
+      explore ctx (V.toList todo1) seen1 (V.pushBack moves rows) (V.pushBack accepts (V.getOr none ids 0)) (V.pushBack sets ids) paths1
 
 exploreLetter
    : Vector (Vector Int)
   -> Vector (Int, Int)
   -> Vector (Vector Int)
-  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int)
+  -> Vector Int
+  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int, Vector (Vector Int))
   -> Int
-  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int)
-exploreLetter eclose letters buckets (rs, queue, known) i =
+  -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int, Vector (Vector Int))
+exploreLetter eclose letters buckets here (rs, queue, known, paths) i =
   let
     hit = V.getOr V.empty buckets i
   in if V.isEmpty hit
-    then (rs, queue, known)
+    then (rs, queue, known, paths)
     else let
       to = closeAll eclose hit
       lo = lowOf (V.getOr (0, 0) letters i)
       hi = highOf (V.getOr (0, 0) letters i)
     in case M.lookup (key to) known of
-      Just id -> (V.pushBack rs (lo, hi, id), queue, known)
+      Just id -> (V.pushBack rs (lo, hi, id), queue, known, paths)
       Nothing ->
         let
           id = M.size known
-        in (V.pushBack rs (lo, hi, id), V.pushBack queue to, M.insert (key to) id known)
+        in ( V.pushBack rs (lo, hi, id)
+          , V.pushBack queue to
+          , M.insert (key to) id known
+          , V.pushBack paths (V.pushBack here lo)
+          )
 
 highOf : (Int, Int) -> Int
 highOf (_, hi) = hi
@@ -387,14 +422,11 @@ dropEdge letterOf inner (lo, hi, to) =
     V.updateAt b i (\ts ->
       V.pushBack ts to)) inner (V.range (V.getOr 0 letterOf lo) (V.getOr 0 letterOf hi + 1))
 
--- What a set of states accepts: the earliest token any of them ends, or -1.
-accepting : Vector Int -> Vector Int -> Int
-accepting acc states =
-  V.foldl
-    (\best s ->
-      let id = V.getOr none acc s in if id >= 0 and (best < 0 or id < best) then id else best)
-    none
-    states
+-- Every token a set of states accepts, earliest first, each once. The first is
+-- what the set accepts: where two tokens match the same text, the earlier
+-- one wins.
+acceptedBy : Vector (Vector Int) -> Vector Int -> Vector Int
+acceptedBy acc states = uniq (sortVec (V.concatMap (\s -> V.getOr V.empty acc s) states))
 
 -- A set of states, as text, so it can be looked up.
 key : Vector Int -> String

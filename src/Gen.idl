@@ -48,10 +48,10 @@ use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re, parse, parseUtf8)
-use Scythe.Automaton (Dfa, compile, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
+use Scythe.Regex (Re, parse, parseUtf8, priority)
+use Scythe.Automaton (Dfa, compile, overlaps, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 use Scythe.Lexer (quoted)
-use Scythe.Decl (TokenTree, Declaration, tokenize, isWord, readDeclaration, attributeArgs, skippedIds, ctorOf, takesText, fieldsOf, typeMarked, isVirtual)
+use Scythe.Decl (TokenTree, Declaration, tokenize, isWord, readDeclaration, attributeArgs, attributeInt, skippedIds, ctorOf, takesText, fieldsOf, typeMarked, isVirtual)
 use Scythe.Decl.Declaration.*
 
 -- The Idyll source of the lexer `source` declares -- the type and the lexer
@@ -66,7 +66,17 @@ generate source =
         (Err why, _) -> Err why
         (_, Err why) -> Err why
         (Ok res, Ok options) ->
-          Ok (heading ++ dataDecl name pub traits variants ++ "\n" ++ writtenWith options name skips variants (compile res))
+          case (if strictIn source then strictly variants skips res else Ok ()) of
+            Err why -> Err why
+            Ok _ ->
+              Ok (heading ++ dataDecl name pub traits variants ++ "\n" ++ writtenWith options name skips variants (compile res))
+
+-- Whether the declaration says `@strict`.
+strictIn : String -> Bool
+strictIn source =
+  case tokenize source of
+    Ok ts -> typeMarked ts "strict"
+    Err _ -> False
 
 -- The `@entry` and `@runtime` the declaration's heading asks for.
 optionsIn : String -> Result String Options
@@ -205,6 +215,112 @@ patternOfWith reader v =
         Err why -> Err ("a `@regex` that is not a pattern: " ++ why)
         Ok re -> Ok re
       else Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`, or mark it `@virtual` if the lexer never makes it")
+
+-- --- `@strict`: where logos would choose otherwise -------------------------------
+--
+-- Where two patterns match the same text, Scythe takes the one declared
+-- first and says nothing. logos takes the one of highest priority -- its
+-- measure of how specific a pattern is (`priority`), or the number given
+-- with `priority = …` -- and refuses to build a lexer where two share the
+-- highest. `@strict` on the type asks for logos's rule as a check on the
+-- declaration: at every state of the machine where more than one pattern
+-- matches, there must be one of highest priority, and it must be the one
+-- declared first. So a declaration that passes lexes as logos would lex it,
+-- and one that does not is told where, with the text that shows it.
+--
+-- A variant's priority is its pattern's, or `@priority(n)` (logos's
+-- `priority = n`); a type-level `@skip("…")`'s is its pattern's. Without
+-- `@strict`, `@priority` changes nothing: order alone decides.
+
+-- Nothing, or every place where the declaration and logos's rule disagree.
+@pub
+strictly : Vector (Vector TokenTree) -> Vector String -> Vector (Int, Re) -> Result String ()
+strictly variants skips res =
+  let -- The same patterns meet in many states -- `a` and `aa` -- and each meeting
+  -- is told once, at the shortest text that shows it.
+    found =
+      V.foldl
+        (\acc o ->
+          case o of
+            (ids, path) ->
+              if V.any (\seen -> fstOf seen == ids) acc
+                then acc
+                else case disagreement variants skips res ids path of
+                  Just why -> V.pushBack acc (ids, why)
+                  Nothing -> acc)
+        V.empty
+        (overlaps res)
+  in if V.isEmpty found
+    then Ok ()
+    else Err ("`@strict`: where two patterns match the same text, logos takes the one of highest priority, and refuses a tie; Scythe takes the one declared first.\n" ++ S.join "\n" (V.toList (V.map sndOf found)))
+
+fstOf : (Vector Int, String) -> Vector Int
+fstOf (ids, _) = ids
+
+sndOf : (Vector Int, String) -> String
+sndOf (_, why) = why
+
+-- What is wrong at one state where `ids` all match `path`, if anything.
+disagreement
+   : Vector (Vector TokenTree)
+  -> Vector String
+  -> Vector (Int, Re)
+  -> Vector Int
+  -> Vector Int
+  -> Maybe String
+disagreement variants skips res ids path =
+  let
+    prio = \i -> priorityOf variants res i
+    top = V.foldl (\m i -> if prio i > m then prio i else m) 0 ids
+    tops = V.filter (\i -> prio i == top) ids
+    first = V.getOr 0 ids 0
+    best = V.getOr 0 tops 0
+    name = \i -> nameOf variants skips i
+    shown = textOf path
+    -- A type-level skip is numbered after every variant, so it can only be
+    -- declared first as a variant.
+    remedy =
+      if best >= V.len variants
+        then "make it a variant marked `@skip`, declared before " ++ name first
+        else "declare it first"
+  in if V.len tops > 1
+    then Just ("  " ++ S.join " and " (V.toList (V.map name tops)) ++ (if V.len tops == 2
+      then " both"
+      else " all") ++ " match " ++ shown ++ " at priority " ++ showInt top ++ ", which logos refuses: give the one that should win a higher `@priority(…)`")
+    else if best != first
+      then Just ("  " ++ name first ++ " and " ++ name best ++ " both match " ++ shown ++ ": " ++ name first ++ " wins here, being declared first, where logos takes " ++ name best ++ " (priority " ++ showInt top ++ " over " ++ showInt (prio first) ++ "): " ++ remedy ++ ", or give " ++ name first ++ " a higher `@priority(…)`")
+      else Nothing
+
+-- Pattern `i`'s priority: a variant's `@priority(n)`, or what its pattern
+-- measures.
+priorityOf : Vector (Vector TokenTree) -> Vector (Int, Re) -> Int -> Int
+priorityOf variants res i =
+  let
+    measured = V.foldl (\p r -> case r of (j, re) -> if j == i then priority re else p) 0 res
+  in if i < V.len variants
+    then case attributeInt (V.getOr V.empty variants i) "priority" of
+      Just n -> n
+      Nothing -> measured
+    else measured
+
+nameOf : Vector (Vector TokenTree) -> Vector String -> Int -> String
+nameOf variants skips i =
+  if i < V.len variants
+    then "`" ++ ctorOf (V.getOr V.empty variants i) ++ "`"
+    else "`@skip(\"" ++ V.getOr "" skips (i - V.len variants) ++ "\")`"
+
+-- Bytes as a string literal, to show: printable ASCII as itself, the rest
+-- escaped.
+textOf : Vector Int -> String
+textOf path = "\"" ++ S.concatAll (V.toList (V.map shownByte path)) ++ "\""
+
+shownByte : Int -> String
+shownByte b =
+  if b == 34 or b == 92
+    then "\\" ++ charText b
+    else if b >= 32 and b < 127
+      then charText b
+      else if b == 10 then "\\n" else "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
 
 -- --- writing the lexer ---------------------------------------------------------
 

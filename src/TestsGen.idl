@@ -265,6 +265,58 @@ aModuleIsGeneratedFromADeclaration u =
         _ = assertTrue (S.contains "@derive(PartialEq, Debug)" out) "comparable and printable"
       in assertTrue (S.contains "lexTokenAll : String -> Result Scythe.Scan.Error (Std.Collections.Vector.Vector (Scythe.Scan.Lexed Token))" out) "and its lexer"
 
+-- --- `@strict` ---------------------------------------------------------------------
+
+-- Idyll's tokens, the way its lexer (logos) declares them, in an order where
+-- the first declared is always logos's choice.
+idyllish : String -> String
+idyllish comment =
+  "@strict\n" ++ (if comment == "type" then "@skip(\"--[a-z ]*\")\n" else "")
+    ++ "data T\n"
+    ++ (if comment == "type" then "  = " else "  = @regex(\"--[a-z ]*\") @skip Comment\n  | ")
+    ++ "@token(\"->\") Arrow\n"
+    ++ "  | @token(\"Type\") Type\n"
+    ++ "  | @regex(\"[A-Z][a-z]*\") @priority(1) Upper String\n"
+    ++ "  | @regex(\":[-:>]+\") @priority(3) ConOp String\n"
+    ++ "  | @regex(\"[-:>]+\") @priority(1) Op String\n"
+
+errOf : Result String String -> String
+errOf (Err why) = why
+errOf (Ok _) = ""
+
+@test
+aStrictDeclarationThatAgreesWithLogosIsWritten : () -> () ! Test
+aStrictDeclarationThatAgreesWithLogosIsWritten u =
+  assertEq (errOf (generate (idyllish "variant"))) "" "keywords, `->`, `::` and `--` each win as logos has them win"
+
+@test
+aSkipThatLogosWouldPreferIsReported : () -> () ! Test
+aSkipThatLogosWouldPreferIsReported u =
+  -- A type-level skip comes after every variant here, but logos ranks
+  -- `--[a-z ]*` (4) above an operator (1): `--` is a comment there.
+  let
+    why = errOf (generate (idyllish "type"))
+    _ = assertTrue (S.contains "`Op` and `@skip(\"--[a-z ]*\")` both match \"--\"" why) why
+  in assertTrue (S.contains "make it a variant marked `@skip`, declared before `Op`" why) why
+
+@test
+twoPatternsAtOnePriorityAreReported : () -> () ! Test
+twoPatternsAtOnePriorityAreReported u =
+  let
+    tie = "@strict\ndata T = @regex(\"[a-z]+\") Name | @regex(\"[a-c]+\") Hex"
+    why = errOf (generate tie)
+    _ = assertTrue (S.contains "`Name` and `Hex` both match \"a\" at priority 2" why) why
+    _ =
+      assertEq (errOf (generate "data T = @regex(\"[a-z]+\") Name | @regex(\"[a-c]+\") Hex")) "" "without `@strict`, the first declared wins"
+  in assertEq (errOf (generate "@strict\ndata T = @regex(\"[a-z]+\") @priority(3) Name | @regex(\"[a-c]+\") Hex")) "" "and `@priority` settles it"
+
+@test
+aLaterPatternLogosWouldPreferIsReported : () -> () ! Test
+aLaterPatternLogosWouldPreferIsReported u =
+  let
+    why = errOf (generate "@strict\ndata T = @regex(\"[a-z]+\") Name | @token(\"let\") Let")
+  in assertTrue (S.contains "`Name` and `Let` both match \"let\": `Name` wins here, being declared first, where logos takes `Let` (priority 6 over 2)" why) why
+
 -- `@utf8` above the type reads its patterns over characters.
 @test
 utf8ReadsThePatternsOverCharacters : () -> () ! Test
