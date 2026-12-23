@@ -12,15 +12,17 @@
 --       | @regex("[0-9]+") Number String
 --
 -- writes beside `Token` what the generator writes into a module of its own:
--- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken` and `reachToken`, and
--- the state functions behind them. It is the same code from the same
--- automaton: the derive reads `@token`, `@regex` and `@skip` off the
--- declaration the compiler gives it, as the generator reads them off the
--- declaration's text, and hands them to the same `patterns` and `written`.
+-- `lexToken`, `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`,
+-- `nextTokenBefore` and `reachTokenBefore`, and the state functions behind
+-- them. It is the same code from the same automaton: the derive reads
+-- `@token`, `@regex` and `@skip` off the declaration the compiler gives it, as
+-- the generator reads them off the declaration's text, and hands them to the
+-- same `patterns` and `written`.
 --
 -- `@utf8` on the type reads its patterns over characters (`parseUtf8`). A
 -- pattern that is not one, or a variant with no pattern, is reported at that
--- variant.
+-- variant. `@entry("…")` and `@runtime("…")` on the type say what to write, as
+-- they do for the generator (`Gen.optionsOf`).
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -39,7 +41,7 @@ use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
 use Scythe.Regex (Re)
-use Scythe.Gen (patternsWith, patternOfWith, readerFor, written)
+use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, optionsOf, writtenWith)
 
 @pub
 deriveLexer : Data -> List Decl ! Elab
@@ -51,10 +53,11 @@ deriveLexer d =
     variants = V.fromList (variantsOf reader (E.dataCtors d))
   in if not (L.isEmpty (E.dataParams d))
     then E.failAt name "a token type takes no parameters"
-    else case patternsWith reader variants skips of
-      Err why -> E.fail why
-      Ok res ->
-        Source (visible (E.dataVisibility d) (written name skips variants (compile res))) :: Nil
+    else case (patternsWith reader variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
+      (Err why, _) -> E.fail why
+      (_, Err why) -> E.failAt name why
+      (Ok res, Ok options) ->
+        Source (visible (E.dataVisibility d) (writtenWith options name skips variants (compile res))) :: Nil
 
 -- The type's own `@skip("…")` patterns.
 skipPatterns : List (List Lit) -> List String ! Elab
@@ -75,6 +78,10 @@ variantsOf reader (Ctor attrs name fields :: rest) =
   in case patternOfWith reader v of
     Err why -> E.failAt name why
     Ok re -> v :: variantsOf reader rest
+
+-- The type's attributes that say what to write: `@entry("…")`, `@runtime("…")`.
+isOption : Attr -> Bool
+isOption a = E.attrName a == "entry" or E.attrName a == "runtime"
 
 attrTrees : List Attr -> List TokenTree ! Elab
 attrTrees Nil = Nil

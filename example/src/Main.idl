@@ -1,7 +1,7 @@
 -- A lexer for a small calculator, derived in `Tokens.idl` by
 -- `@derive(Lexer)`. Run it with `idyll run` from this
--- directory; `idyll test` runs the checks below and those in `Bare.idl` and
--- `Quoted.idl`.
+-- directory; `idyll test` runs the checks below and those in `Bare.idl`,
+-- `Quoted.idl` and `Vendored.idl`.
 
 use Scythe (token, start, stop, errorAt, Lexed, Error)
 use Std.Collections.Vector as V
@@ -9,9 +9,10 @@ use Std.Collections.Vector (Vector)
 use Std.Maybe as M
 use Std.Stream as Stream
 use Std.Test (assertEq)
-use Calc.Tokens (Token, lexToken, lexTokenAll, nextToken, reachToken)
+use Calc.Tokens (Token, lexToken, lexTokenAll, nextToken, reachToken, nextTokenBefore, reachTokenBefore)
 use Calc.Bare
 use Calc.Quoted
+use Calc.Vendored
 
 -- Each token is printed as it is read: `lexToken` is a stream.
 main : () -> () ! Eff
@@ -116,6 +117,26 @@ theMachineReachesTheEndOfTheLongestMatch u =
     _ = assertEq (reachToken "2.5x" 0) 3 "a number with its fraction"
     _ = assertEq (reachToken "2.x" 0) 1 "the fraction it could not finish is given back"
   in assertEq (reachToken "?" 0) 0 "nothing at all"
+
+-- `nextTokenBefore` and `reachTokenBefore` read the input as if it stopped at
+-- `end`: a part of a text -- the code in a `${…}` hole, say -- lexed where it
+-- is, without cutting it out.
+@test
+aPartOfTheInputIsLexedWhereItIs : () -> () ! Test
+aPartOfTheInputIsLexedWhereItIs u =
+  let
+    input = "let x = 42 + y"
+    _ =
+      assertEq (M.map placed (unwrap (nextTokenBefore input 8 9))) (Just (Token.Number "4", 8, 9)) "a number cut short at the end"
+    _ =
+      assertEq (M.map placed (unwrap (nextTokenBefore input 0 99))) (Just (Token.Let, 0, 3)) "an end past the input is its end"
+    _ =
+      assertEq (M.map tokenOf (unwrap (nextTokenBefore input 3 5))) (Just (Token.Ident "x")) "past what is skipped"
+    _ = assertEq (M.map tokenOf (unwrap (nextTokenBefore input 5 6))) Nothing "only skipped before the end"
+    _ = assertEq (M.map tokenOf (unwrap (nextTokenBefore input 8 8))) Nothing "nothing at the end"
+    _ = assertEq (reachTokenBefore "letter" 0 3) 3 "`let`, the name cut short"
+    _ = assertEq (reachTokenBefore "2.5" 0 2) 1 "the fraction past the end is given back"
+  in assertEq (reachTokenBefore "letter" 0 99) 6 "the whole name"
 
 tokensOf : Result Error (Vector (Lexed Token)) -> Vector Token
 tokensOf (Ok ts) = V.map token ts

@@ -8,7 +8,7 @@ use Std.Collections.Vector (Vector)
 use Std.Maybe as M
 use Std.Stream as Stream
 use Scythe.Scan (Lexed, Error, token, start, stop, errorAt)
-use Scythe.Lexer (Rule, Lexer, lexer, lexerUtf8, literal, regex, regexText, skip, skipping, lex, lexAll, fold, nextAt, reach)
+use Scythe.Lexer (Rule, Lexer, lexer, lexerUtf8, literal, regex, regexText, skip, skipping, lex, lexAll, fold, nextAt, nextBefore, reach, reachBefore)
 
 @derive(PartialEq, Debug)
 data Token
@@ -142,6 +142,27 @@ theMachineReachesTheEndOfTheLongestMatch u =
       _ = assertEq (reach lx "2.5x" 0) 3 "a number with its fraction"
       _ = assertEq (reach lx "2.x" 0) 1 "the fraction it could not finish is given back"
     in assertEq (reach lx "?" 0) 0 "nothing at all")
+
+-- `nextBefore` and `reachBefore` read the input as if it stopped at `end`: a
+-- part of a text -- the code in a `${…}` hole, say -- lexed where it is.
+@test
+aPartOfTheInputIsLexedWhereItIs : () -> () ! Test
+aPartOfTheInputIsLexedWhereItIs u =
+  withCalc (\lx ->
+    let
+      input = "let x = 42 + y"
+      _ =
+        assertEq (M.map placed (unwrap (nextBefore lx input 8 9))) (Just (Token.Number "4", 8, 9)) "a number cut short at the end"
+      _ =
+        assertEq (M.map placed (unwrap (nextBefore lx input 0 99))) (Just (Token.Let, 0, 3)) "an end past the input is its end"
+      _ =
+        assertEq (M.map tokenOf (unwrap (nextBefore lx input 3 5))) (Just (Token.Ident "x")) "past what is skipped"
+      _ =
+        assertEq (M.map tokenOf (unwrap (nextBefore lx input 5 6))) Nothing "only skipped before the end"
+      _ = assertEq (M.map tokenOf (unwrap (nextBefore lx input 8 8))) Nothing "nothing at the end"
+      _ = assertEq (reachBefore lx "letter" 0 3) 3 "`let`, the name cut short"
+      _ = assertEq (reachBefore lx "2.5" 0 2) 1 "the fraction past the end is given back"
+    in assertEq (reachBefore lx "letter" 0 99) 6 "the whole name")
 
 tokensOf : Result Error (Vector (Lexed Token)) -> Vector Token
 tokensOf (Ok ts) = V.map token ts
