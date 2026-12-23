@@ -94,8 +94,8 @@ out as code or walked as tables:
   `literalText` for a variant with a `String` field, `skip` for a variant's
   `@skip`, `skipping` for the type's — and builds the same machine when
   `lexer` is called, answering it or what is wrong with a pattern (the
-  derive's compile errors, at run time). `lex`, `lexAll`, `fold`, `nextAt`
-  and `reach` take it and answer what the derived functions answer. It walks
+  derive's compile errors, at run time). `lex`, `lexAll`, `fold`, `nextAt`,
+  `reach`, `nextBefore` and `reachBefore` take it and answer what the derived functions answer. It walks
   the tables rather than code written for them, so it is the slower road
   (about a tenth the speed), and it pays for building the machine once per
   `lexer` call: bind it once and pass it down. It is for a grammar that is only
@@ -127,6 +127,8 @@ lexTokenAll : String -> Result Error (Vector (Lexed Token))
 foldToken : {b : Type} -> (b -> Token -> Int -> Int -> b ! e) -> b -> String -> Result Error b ! e
 nextToken : String -> Int -> Result Error (Maybe (Lexed Token))
 reachToken : String -> Int -> Int
+nextTokenBefore : String -> Int -> Int -> Result Error (Maybe (Lexed Token))
+reachTokenBefore : String -> Int -> Int -> Int
 ```
 
 - `lexToken input` — the tokens as a stream, for `Std.Stream`'s consumers
@@ -150,11 +152,17 @@ reachToken : String -> Int -> Int
 - `reachToken input at` — how far the machine reads from `at`: to the end of
   the longest match, or, where nothing matches, to where it stopped. That is
   the span logos gives the error it makes there -- `'ab'` stops after `'a`.
+- `nextTokenBefore input at end` and `reachTokenBefore input at end` — the
+  same two, reading `input` as if it stopped at byte `end`: nothing at `end`
+  or after it is read, and `Ok Nothing` is the answer at `end`. A part of a
+  text — the code inside a string's `${…}` hole, say — is lexed where it is,
+  without `stringSlice` cutting it out and every span then being moved back.
+  An `end` past the input is its end.
 - `token l`, `start l`, `stop l` — the token and the bytes it covers.
 - `errorAt e` — where a scan stopped, when nothing matched.
 
-The run-time lexer's `lex lx`, `lexAll lx`, `fold lx`, `nextAt lx` and
-`reach lx` are the same five.
+The run-time lexer's `lex lx`, `lexAll lx`, `fold lx`, `nextAt lx`,
+`reach lx`, `nextBefore lx` and `reachBefore lx` are the same seven.
 
 ## The declaration
 

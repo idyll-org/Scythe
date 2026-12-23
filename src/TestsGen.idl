@@ -118,6 +118,17 @@ whatIsWrittenIsWhatItRunsOn u =
             _ = assertTrue (S.contains "Token.Plus" out) "a constructor with no text"
           in assertTrue (S.contains "(Token.Number (stringSlice input at upto))" out) "and one with it"
 
+@test
+theBoundedEntryPointsAreWritten : () -> () ! Test
+theBoundedEntryPointsAreWritten u =
+  case generate declaredText of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ =
+          assertTrue (S.contains "nextTokenBefore : String -> Int -> Int -> Result Scythe.Scan.Error (Maybe (Scythe.Scan.Lexed Token))" out) "the next token before an end"
+      in assertTrue (S.contains "reachTokenBefore : String -> Int -> Int -> Int" out) "and how far the machine reads before it"
+
 starOf : Int -> (Int, Re)
 starOf b = (b - 97, Star (Lit b))
 

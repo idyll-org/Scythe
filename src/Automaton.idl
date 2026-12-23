@@ -643,6 +643,13 @@ matchFrom : Dfa -> String -> Int -> Int
 matchFrom (Dfa classOf trans accepts wide) input at =
   walk classOf trans accepts wide input (stringByteLength input) 0 at 0
 
+-- The same, reading no byte at `end` or after it: the input as if it stopped
+-- there, without cutting it. `end` past the input is its end.
+@pub
+matchFromBefore : Dfa -> String -> Int -> Int -> Int
+matchFromBefore (Dfa classOf trans accepts wide) input at end =
+  walk classOf trans accepts wide input (bounded input end) 0 at 0
+
 -- How far the machine reads from `at`: to the end of the longest match, or,
 -- where nothing matches, to where it stopped -- the span logos gives the
 -- error it makes there. `at` itself when it reads nothing. (A generated lexer
@@ -651,6 +658,18 @@ matchFrom (Dfa classOf trans accepts wide) input at =
 reachFrom : Dfa -> String -> Int -> Int
 reachFrom (Dfa classOf trans accepts wide) input at =
   reachWalk classOf trans accepts wide input (stringByteLength input) 0 at 0 / 65536
+
+-- The same, reading no byte at `end` or after it.
+@pub
+reachFromBefore : Dfa -> String -> Int -> Int -> Int
+reachFromBefore (Dfa classOf trans accepts wide) input at end =
+  reachWalk classOf trans accepts wide input (bounded input end) 0 at 0 / 65536
+
+-- Where a walk told to stop at `end` stops: there, or at the end of the input
+-- if that comes first.
+@pub
+bounded : String -> Int -> Int
+bounded input end = let n = stringByteLength input in if end < n then end else n
 
 -- One state of the walk. The accept is read on entering a state, so the best
 -- match so far is always the last accepting state passed through.
