@@ -1,6 +1,7 @@
 -- A lexer for a small calculator, derived in `Tokens.idl` by
 -- `@derive(Lexer)`. Run it with `idyll run` from this
--- directory; `idyll test` runs the checks below and those in `Bare.idl`.
+-- directory; `idyll test` runs the checks below and those in `Bare.idl` and
+-- `Pieces.idl`.
 
 use Scythe (token, start, stop, errorAt, Lexed, Error)
 use Std.Collections.Vector as V
@@ -10,6 +11,7 @@ use Std.Stream as Stream
 use Std.Test (assertEq)
 use Calc.Tokens (Token, lexToken, lexTokenAll, nextToken, reachToken)
 use Calc.Bare
+use Calc.Pieces
 
 -- Each token is printed as it is read: `lexToken` is a stream.
 main : () -> () ! Eff

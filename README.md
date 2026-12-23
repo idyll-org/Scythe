@@ -78,9 +78,10 @@ ways in share everything with it — the pattern reader, the automaton and its
 passes — differing only in when the machine is built and whether it is written
 out as code or walked as tables:
 
-- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex` and
-  `@skip` on the variants, `@skip("…")` on the type, and the lexer written as
-  code beside it, a function per state, every time the package is compiled.
+- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex`,
+  `@skip` and `@virtual` on the variants, `@skip("…")` on the type, and the
+  lexer written as code beside it, a function per state, every time the
+  package is compiled.
   A pattern that is not one is a compile error at its variant. The one to
   use for a fixed grammar.
 - **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the same
@@ -94,8 +95,10 @@ out as code or walked as tables:
   `literalText` for a variant with a `String` field, `skip` for a variant's
   `@skip`, `skipping` for the type's — and builds the same machine when
   `lexer` is called, answering it or what is wrong with a pattern (the
-  derive's compile errors, at run time). `lex`, `lexAll`, `fold`, `nextAt`
-  and `reach` take it and answer what the derived functions answer. It walks
+  derive's compile errors, at run time). A variant with no rule is never
+  lexed, so the rules need not name every variant: that is `@virtual`.
+  `lex`, `lexAll`, `fold`, `nextAt` and `reach` take it and answer what the
+  derived functions answer. It walks
   the tables rather than code written for them, so it is the slower road
   (about a tenth the speed), and it pays for building the machine once per
   `lexer` call: bind it once and pass it down. It is for a grammar that is only
@@ -164,7 +167,23 @@ type; with none, it derives `PartialEq` and `Debug`), any `@skip("…")` lines,
 then `data Name` (`@pub data Name` to export it; otherwise it is `@pub(pkg)`)
 and its variants, each `@token("text")` or `@regex("pattern")`, perhaps
 `@skip`, then the constructor and its fields. A variant with a `String` field
-is given the text that matched it. `--` comments are passed over. String
+is given the text that matched it.
+
+A variant marked `@virtual` has no pattern: it is part of the type, and the
+lexer never makes it. It is for tokens that code beside the lexer makes —
+the pieces of a string whose `${…}` holes are read by hand, or a token a
+later pass inserts, such as a layout rule's virtual braces — so that the one
+type covers them all. Being made by hand, it may have any fields. A variant
+with no pattern and no `@virtual` is still an error, so a forgotten pattern
+is not quietly made virtual.
+
+```idris
+@derive(Lexer, PartialEq, Debug)
+@pub data Token
+  = @regex("[a-z]+") Ident String
+  | @token("\"") Quote
+  | @virtual Hole Int Int
+``` `--` comments are passed over. String
 literals take `\\`, `\"`, `\n`, `\t`, `\r`, `\0`, `\xNN` and `\u{…}`.
 
 A pattern is bytes, not characters: classes, `.`, `*`, `+`, `?`, `|`,
