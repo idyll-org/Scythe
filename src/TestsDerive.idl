@@ -9,7 +9,6 @@ use Std.Elab.Data.*
 use Std.Elab.Decl.*
 use Std.Elab.Ctor.*
 use Std.Elab.Attr.*
-use Std.Elab.Lit.*
 use Std.Elab.Term.*
 use Std.Elab.Name.*
 use Std.Elab.Failure.*
@@ -21,7 +20,7 @@ use Scythe.Gen (patterns, written)
 use Scythe.Derive (deriveLexer)
 
 attr : String -> String -> Attr
-attr name s = Attr name (LStr s :: Nil)
+attr name s = Attr name (E.Lit.Str s :: Nil)
 
 text : Term
 text = Var (Local "String")
@@ -86,7 +85,7 @@ aVirtualVariantTakesAnyFields : () -> () ! Test
 aVirtualVariantTakesAnyFields u =
   let
     hole = Ctor (Attr "virtual" Nil :: Nil) "Hole" (Var (Local "Int") :: Nil)
-    sig = CtorSig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
+    sig = E.Ctor.Sig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
     plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil
   in case derived (Data Nil Public "T" Nil (hole :: sig :: plus :: Nil)) of
     Ok code ->
