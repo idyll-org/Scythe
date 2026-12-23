@@ -14,7 +14,7 @@ use Std.Test (assertEq)
 @pub
 data Quoted
   = @regex("'[^'\\\\\n]'") Char String
-    | @regex("[ ]+") @skip Space
+  | @regex("[ ]+") @skip Space
 
 quoted : String -> Result Int (Vector Quoted)
 quoted input =

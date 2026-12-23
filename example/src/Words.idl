@@ -6,4 +6,4 @@ use Scythe.Derive (deriveLexer)
 @pub
 data Word
   = @regex(" \n\t\r*") Whitespace
-    | @regex("[0-9]+") Num
+  | @regex("[0-9]+") Num

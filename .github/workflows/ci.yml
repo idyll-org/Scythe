@@ -34,7 +34,7 @@ jobs:
         run: idyll --version
 
       - name: Format
-        run: idyll fmt --check src
+        run: idyll fmt --check .
 
       - name: Test (Glade)
         run: idyll test
