@@ -9,7 +9,8 @@ use Scythe.Regex (Re)
 use Scythe.Regex.Re.*
 use Scythe.Automaton (compile)
 use Scythe.Lexer (quoted)
-use Scythe.Decl (TokenTree, tokenize, declaration, ctorOf, takesText, skippedIds)
+use Scythe.Decl (TokenTree, Declaration, tokenize, declaration, readDeclaration, ctorOf, takesText, skippedIds)
+use Scythe.Decl.Declaration.*
 use Scythe.Decl.TokenTree.*
 use Scythe.Gen (patterns, patternOf, written, generate)
 
@@ -93,6 +94,56 @@ aVariantWithNoPatternIsRefused u =
   case patternOf (vec #[Word "Plus"]) of
     Err why -> assertTrue (S.contains "says nothing about what it matches" why) why
     Ok _ -> assertTrue False "it should have been refused"
+
+@test
+aVariantWithNoPatternIsToldItCanBeVirtual : () -> () ! Test
+aVariantWithNoPatternIsToldItCanBeVirtual u =
+  case patternOf (vec #[Word "Plus"]) of
+    Err why -> assertTrue (S.contains "`@virtual`" why) why
+    Ok _ -> assertTrue False "it should have been refused"
+
+virtualText : String
+virtualText =
+  "data Token\n  = @token(\"+\") Plus\n  | @virtual Hole Int (Vector Token)\n  | @regex(\"[0-9]+\") Number String\n"
+
+-- A `@virtual` variant is in the type, has no pattern, and is never made by
+-- the lexer; the variants after it keep their numbers.
+@test
+aVirtualVariantIsInTheTypeButNotTheLexer : () -> () ! Test
+aVirtualVariantIsInTheTypeButNotTheLexer u =
+  case generate virtualText of
+    Err why -> assertTrue False why
+    Ok out ->
+      let
+        _ =
+          assertTrue (S.contains "  = Plus\n  | Hole Int (Vector Token)\n  | Number String\n" out) "in the type, with its fields"
+        _ = assertTrue (not (S.contains "Token.Hole" out)) "never made"
+      in assertTrue (S.contains "if id == 0 then Token.Plus else (Token.Number (stringSlice input at upto))" out) "the others keep their numbers"
+
+@test
+aVirtualVariantHasNoPatternNumbered : () -> () ! Test
+aVirtualVariantHasNoPatternNumbered u =
+  case readDeclaration virtualText of
+    Err why -> assertTrue False why
+    Ok (Declaration name pub traits skips variants) ->
+      case patterns variants skips of
+        Err why -> assertTrue False why
+        Ok res -> assertEq (V.map fst res) (vec #[0, 2]) "the first and the third"
+
+fst : (Int, Re) -> Int
+fst (i, _) = i
+
+@test
+aVirtualVariantWithAPatternIsRefused : () -> () ! Test
+aVirtualVariantWithAPatternIsRefused u =
+  let
+    _ =
+      case generate "data T = @virtual @token(\"+\") Plus | @token(\"-\") Minus" of
+        Err why -> assertTrue (S.contains "`Plus` is `@virtual`" why) why
+        Ok _ -> assertTrue False "a virtual variant with a pattern should have been refused"
+  in case generate "data T = @virtual Plus | @virtual Minus" of
+    Err why -> assertTrue (S.contains "every variant is `@virtual`" why) why
+    Ok _ -> assertTrue False "a type with nothing to lex should have been refused"
 
 @test
 aPatternThatIsNotOneIsRefused : () -> () ! Test

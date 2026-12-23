@@ -8,6 +8,7 @@
 --       = @regex("[ \t\r\n]+") @skip Whitespace
 --       | @token("+") Plus
 --       | @regex("[0-9]+") Number String
+--       | @virtual Hole Int Int
 --
 -- Idyll has no attributes on variants and no macros to read them, so this
 -- text is the input of a generator step (`Gen.idl`, `scripts/generate.sh`)
@@ -350,10 +351,23 @@ skippedIds variants =
 -- Whether `v` says `@skip` with nothing after it -- the variant-level marker,
 -- not the type-level `@skip("…")`, which is a pattern of its own.
 bareSkip : Vector TokenTree -> Bool
-bareSkip v =
+bareSkip v = marked v "skip"
+
+-- Whether the variant is `@virtual`: a variant of the type that the lexer
+-- never makes, with no pattern of its own -- one that code beside the lexer
+-- builds, an interpolated string's pieces, say, or a token a later pass
+-- inserts.
+@pub
+isVirtual : Vector TokenTree -> Bool
+isVirtual v = marked v "virtual"
+
+-- Whether `ts` says `@name` with nothing after it.
+@pub
+marked : Vector TokenTree -> String -> Bool
+marked ts name =
   V.any
-    (\i -> isWord "skip" (at v i) and isPunct "@" (at v (i - 1)) and not (isGroup (at v (i + 1))))
-    (V.range 1 (V.len v))
+    (\i -> isWord name (at ts i) and isPunct "@" (at ts (i - 1)) and not (isGroup (at ts (i + 1))))
+    (V.range 1 (V.len ts))
 
 isGroup : TokenTree -> Bool
 isGroup (Group _) = True
