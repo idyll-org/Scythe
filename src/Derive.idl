@@ -19,7 +19,8 @@
 -- the generator reads them off the declaration's text, and hands them to the
 -- same `patterns` and `written`.
 --
--- A pattern that is not one, or a variant with no pattern that is not marked
+-- `@utf8` on the type reads its patterns over characters (`parseUtf8`). A
+-- pattern that is not one, or a variant with no pattern that is not marked
 -- `@virtual`, is reported at that variant. A `@virtual` variant is one the
 -- lexer never makes -- code beside it does -- so it takes any fields.
 -- `@entry("…")` and `@runtime("…")` on the type say what to write, as they do
@@ -40,18 +41,20 @@ use Std.Elab as E
 use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
-use Scythe.Gen (Options, patterns, patternOf, virtualOf, optionsOf, writtenWith)
+use Scythe.Regex (Re)
+use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, virtualOf, optionsOf, writtenWith)
 
 @pub
 deriveLexer : Data -> List Decl ! Elab
 deriveLexer d =
   let
     name = E.dataName d
+    reader = readerFor (E.hasAttr "utf8" (E.dataAttrs d))
     skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
-    variants = V.fromList (variantsOf (E.dataCtors d))
+    variants = V.fromList (variantsOf reader (E.dataCtors d))
   in if not (L.isEmpty (E.dataParams d))
     then E.failAt name "a token type takes no parameters"
-    else case (patterns variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
+    else case (patternsWith reader variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
       (Err why, _) -> E.fail why
       (_, Err why) -> E.failAt name why
       (Ok res, Ok options) ->
@@ -66,30 +69,35 @@ skipPatterns (other :: rest) = E.fail "`@skip` on the type takes one string: a p
 -- Each variant as the generator reads it: its attributes, its name and its
 -- fields, as the trees they are written as. Checked here, so that what is
 -- wrong is reported at the variant it is wrong in.
-variantsOf : List Ctor -> List (Vector TokenTree) ! Elab
-variantsOf Nil = Nil
-variantsOf (E.Ctor.Sig attrs name ty :: rest) =
+variantsOf : (String -> Result String Re) -> List Ctor -> List (Vector TokenTree) ! Elab
+variantsOf reader Nil = Nil
+variantsOf reader (E.Ctor.Sig attrs name ty :: rest) =
   if E.hasAttr "virtual" attrs
-    then virtualVariant attrs name rest
+    then virtualVariant reader attrs name rest
     else E.failAt name "a token is a variant given by its fields, `Number String`"
-variantsOf (Ctor attrs name fields :: rest) =
+variantsOf reader (Ctor attrs name fields :: rest) =
   if E.hasAttr "virtual" attrs
-    then virtualVariant attrs name rest
+    then virtualVariant reader attrs name rest
     else let
       v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
-    in case patternOf v of
+    in case patternOfWith reader v of
       Err why -> E.failAt name why
-      Ok re -> v :: variantsOf rest
+      Ok re -> v :: variantsOf reader rest
 
 -- A `@virtual` variant: the lexer never makes it, so it may have whatever
 -- fields it likes, and only its name is passed on, for its number.
-virtualVariant : List Attr -> String -> List Ctor -> List (Vector TokenTree) ! Elab
-virtualVariant attrs name rest =
+virtualVariant
+   : (String -> Result String Re)
+  -> List Attr
+  -> String
+  -> List Ctor
+  -> List (Vector TokenTree) ! Elab
+virtualVariant reader attrs name rest =
   let
     v = V.fromList (L.append (attrTrees attrs) (Word name :: Nil))
   in case virtualOf v of
     Err why -> E.failAt name why
-    Ok _ -> v :: variantsOf rest
+    Ok _ -> v :: variantsOf reader rest
 
 -- The type's attributes that say what to write: `@entry("…")`, `@runtime("…")`.
 isOption : Attr -> Bool

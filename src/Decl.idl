@@ -264,6 +264,15 @@ isTraitName : TokenTree -> Bool
 isTraitName (Word w) = w != "Lexer"
 isTraitName _ = False
 
+-- Whether the type is marked `@name` above its `data`: `@utf8`, say.
+@pub
+typeMarked : Vector TokenTree -> String -> Bool
+typeMarked ts name =
+  let
+    heading = V.takeWhile (\t -> not (isWord "data" t)) ts
+  in V.any (\i ->
+    isWord name (at heading i) and isPunct "@" (at heading (i - 1))) (V.range 1 (V.len heading))
+
 dropUntilData : Vector TokenTree -> Vector TokenTree
 dropUntilData ts = V.dropWhile (\t -> not (isWord "data" t)) ts
 
