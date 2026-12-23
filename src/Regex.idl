@@ -74,12 +74,13 @@ alternation u bytes at =
 
 @terminating
 alternationRest : Bool -> Vector Int -> Int -> Vector Re -> Result String (Re, Int)
-alternationRest u bytes at sofar =
-  if byteAt bytes at == 124
-    then case sequence u bytes (at + 1) of
+alternationRest u bytes at sofar
+  | byteAt bytes at == 124 =
+    case sequence u bytes (at + 1) of
       Err e -> Err e
       Ok (re, next) -> alternationRest u bytes next (V.pushBack sofar re)
-    else if V.len sofar == 1 then Ok (V.getOr Empty sofar 0, at) else Ok (Alt sofar, at)
+  | V.len sofar == 1 = Ok (V.getOr Empty sofar 0, at)
+  | otherwise = Ok (Alt sofar, at)
 
 -- A run of repeated atoms, which ends at `|`, `)` or the end of the pattern.
 @terminating
@@ -216,12 +217,11 @@ hexByte bytes at =
     _ -> Err "`\\x` takes two hex digits, as `\\x80`"
 
 hexDigit : Int -> Maybe Int
-hexDigit b =
-  if b >= 48 and b <= 57
-    then Just (b - 48)
-    else if b >= 97 and b <= 102
-      then Just (b - 87)
-      else if b >= 65 and b <= 70 then Just (b - 55) else Nothing
+hexDigit b
+  | b >= 48 and b <= 57 = Just (b - 48)
+  | b >= 97 and b <= 102 = Just (b - 87)
+  | b >= 65 and b <= 70 = Just (b - 55)
+  | otherwise = Nothing
 
 escape : Bool -> Vector Int -> Int -> Result String (Re, Int)
 escape u bytes at =
@@ -250,8 +250,12 @@ escape u bytes at =
                   else Ok (Lit (unescape b), at + 1)
 
 unescape : Int -> Int
-unescape b =
-  if b == 110 then 10 else if b == 116 then 9 else if b == 114 then 13 else if b == 48 then 0 else b
+unescape b
+  | b == 110 = 10
+  | b == 116 = 9
+  | b == 114 = 13
+  | b == 48 = 0
+  | otherwise = b
 
 -- How specific a pattern is, as logos measures it to choose between two that
 -- match the same text (its `Pattern::priority`): 2 for each character of
@@ -299,10 +303,10 @@ spaces = V.fromList #[(9, 10), (13, 13), (32, 32)]
 -- A class: bytes as they are, or, over characters, code points as UTF-8. A
 -- class of ASCII alone is the same either way.
 classOf : Bool -> Bool -> Vector (Int, Int) -> Re
-classOf u negated ranges =
-  if not u or (not negated and V.all (\r -> highOf r < 128) ranges)
-    then Class negated ranges
-    else utf8Of (if negated
+classOf u negated ranges
+  | not u or (not negated and V.all (\r -> highOf r < 128) ranges) = Class negated ranges
+  | otherwise =
+    utf8Of (if negated
       then codeGaps (sortOn lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
       else ranges)
 
@@ -316,12 +320,15 @@ utf8Of ranges =
   in if V.len res == 1 then V.getOr Empty res 0 else Alt res
 
 sequenceRe : Vector (Int, Int) -> Re
-sequenceRe seq =
-  if V.len seq == 1 then Class False seq else Cat (V.map (\r -> Class False (V.singleton r)) seq)
+sequenceRe seq
+  | V.len seq == 1 = Class False seq
+  | otherwise = Cat (V.map (\r -> Class False (V.singleton r)) seq)
 
 -- The code points up to U+10FFFF that `sorted` leaves out.
 codeGaps : List (Int, Int) -> Int -> Vector (Int, Int) -> Vector (Int, Int)
-codeGaps Nil at sofar = if at <= 1114111 then V.pushBack sofar (at, 1114111) else sofar
+codeGaps Nil at sofar
+  | at <= 1114111 = V.pushBack sofar (at, 1114111)
+  | otherwise = sofar
 codeGaps ((lo, hi) :: rest) at sofar =
   let
     kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
@@ -342,16 +349,12 @@ noSurrogates (lo, hi) =
 -- where its continuation bytes would not run their full course.
 @terminating
 sequencesOf : Int -> Int -> Vector (Vector (Int, Int))
-sequencesOf lo hi =
-  if lo > hi
-    then V.empty
-    else if lo <= 127 and hi > 127
-      then V.append (sequencesOf lo 127) (sequencesOf 128 hi)
-      else if lo <= 2047 and hi > 2047
-        then V.append (sequencesOf lo 2047) (sequencesOf 2048 hi)
-        else if lo <= 65535 and hi > 65535
-          then V.append (sequencesOf lo 65535) (sequencesOf 65536 hi)
-          else cutAt lo hi 1
+sequencesOf lo hi
+  | lo > hi = V.empty
+  | lo <= 127 and hi > 127 = V.append (sequencesOf lo 127) (sequencesOf 128 hi)
+  | lo <= 2047 and hi > 2047 = V.append (sequencesOf lo 2047) (sequencesOf 2048 hi)
+  | lo <= 65535 and hi > 65535 = V.append (sequencesOf lo 65535) (sequencesOf 65536 hi)
+  | otherwise = cutAt lo hi 1
 
 -- With `i` continuation bytes' worth of low bits, `p`: where `lo` and `hi`
 -- differ above them, the low bits of `lo` must start at all zeros and those of
@@ -371,24 +374,19 @@ cutAt lo hi i =
 
 @terminating
 pow64 : Int -> Int
-pow64 i = if i <= 0 then 1 else 64 * pow64 (i - 1)
+pow64 i
+  | i <= 0 = 1
+  | otherwise = 64 * pow64 (i - 1)
 
 -- A code point's UTF-8 bytes.
 @pub
 encoded : Int -> Vector Int
-encoded c =
-  if c < 128
-    then V.singleton c
-    else if c < 2048
-      then V.fromList #[192 + c / 64, 128 + c % 64]
-      else if c < 65536
-        then V.fromList #[224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]
-        else V.fromList #[
-          240 + c / 262144,
-          128 + (c / 4096) % 64,
-          128 + (c / 64) % 64,
-          128 + c % 64
-        ]
+encoded c
+  | c < 128 = V.singleton c
+  | c < 2048 = V.fromList #[192 + c / 64, 128 + c % 64]
+  | c < 65536 = V.fromList #[224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]
+  | otherwise =
+    V.fromList #[240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]
 
 -- The code point of the character whose first byte is at `at`.
 decoded : Vector Int -> Int -> Int
@@ -401,7 +399,11 @@ decoded bytes at =
 
 -- How many bytes a character takes, from its first.
 width : Int -> Int
-width b = if b < 128 then 1 else if b < 224 then 2 else if b < 240 then 3 else 4
+width b
+  | b < 128 = 1
+  | b < 224 = 2
+  | b < 240 = 3
+  | otherwise = 4
 
 lowOf : (Int, Int) -> Int
 lowOf (lo, _) = lo

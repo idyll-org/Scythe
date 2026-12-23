@@ -116,7 +116,9 @@ overUtf8 source =
 -- and over bytes without.
 @pub
 readerFor : Bool -> String -> Result String Re
-readerFor utf8 pattern = if utf8 then parseUtf8 pattern else parse pattern
+readerFor utf8 pattern
+  | utf8 = parseUtf8 pattern
+  | otherwise = parse pattern
 
 -- --- the patterns, in the order the machine numbers them ----------------------
 
@@ -135,10 +137,11 @@ patternsWith
   -> Vector (Vector TokenTree)
   -> Vector String
   -> Result String (Vector (Int, Re))
-patternsWith reader variants skips =
-  if not (V.isEmpty variants) and V.all isVirtual variants
-    then Err "every variant is `@virtual`: give one a `@token` or a `@regex`, so there is something to lex"
-    else case collect reader variants 0 V.empty of
+patternsWith reader variants skips
+  | not (V.isEmpty variants) and V.all isVirtual variants =
+    Err "every variant is `@virtual`: give one a `@token` or a `@regex`, so there is something to lex"
+  | otherwise =
+    case collect reader variants 0 V.empty of
       Err why -> Err why
       Ok res -> collectSkips reader skips (V.len variants) res
 
@@ -165,10 +168,10 @@ collect reader variants at sofar =
 -- A `@virtual` variant as it should be: with no pattern.
 @pub
 virtualOf : Vector TokenTree -> Result String ()
-virtualOf v =
-  if V.isEmpty (attributeArgs v "token") and V.isEmpty (attributeArgs v "regex")
-    then Ok ()
-    else Err ("`" ++ ctorOf v ++ "` is `@virtual`, which the lexer never makes, and has a pattern all the same: take one or the other off")
+virtualOf v
+  | V.isEmpty (attributeArgs v "token") and V.isEmpty (attributeArgs v "regex") = Ok ()
+  | otherwise =
+    Err ("`" ++ ctorOf v ++ "` is `@virtual`, which the lexer never makes, and has a pattern all the same: take one or the other off")
 
 collectSkips
    : (String -> Result String Re)
@@ -304,10 +307,9 @@ priorityOf variants res i =
     else measured
 
 nameOf : Vector (Vector TokenTree) -> Vector String -> Int -> String
-nameOf variants skips i =
-  if i < V.len variants
-    then "`" ++ ctorOf (V.getOr V.empty variants i) ++ "`"
-    else "`@skip(\"" ++ V.getOr "" skips (i - V.len variants) ++ "\")`"
+nameOf variants skips i
+  | i < V.len variants = "`" ++ ctorOf (V.getOr V.empty variants i) ++ "`"
+  | otherwise = "`@skip(\"" ++ V.getOr "" skips (i - V.len variants) ++ "\")`"
 
 -- Bytes as a string literal, to show: printable ASCII as itself, the rest
 -- escaped.
@@ -315,12 +317,11 @@ textOf : Vector Int -> String
 textOf path = "\"" ++ S.concatAll (V.toList (V.map shownByte path)) ++ "\""
 
 shownByte : Int -> String
-shownByte b =
-  if b == 34 or b == 92
-    then "\\" ++ charText b
-    else if b >= 32 and b < 127
-      then charText b
-      else if b == 10 then "\\n" else "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
+shownByte b
+  | b == 34 or b == 92 = "\\" ++ charText b
+  | b >= 32 and b < 127 = charText b
+  | b == 10 = "\\n"
+  | otherwise = "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
 
 -- --- writing the lexer ---------------------------------------------------------
 
@@ -366,7 +367,9 @@ optionsOf heading =
 
 -- `text`, if it is wanted.
 only : Bool -> String -> String
-only wanted text = if wanted then text else ""
+only wanted text
+  | wanted = text
+  | otherwise = ""
 
 among : String -> Vector String -> Bool
 among x xs = V.any (\y -> y == x) xs
@@ -716,10 +719,9 @@ loopSlots d =
   case V.foldl (slotStep d) (V.empty, 0) (V.range 0 (dfaStates d)) of (slots, _) -> slots
 
 slotStep : Dfa -> (Vector Int, Int) -> Int -> (Vector Int, Int)
-slotStep d (slots, next) s =
-  if loops (dfaTrans d) (dfaClasses d) s
-    then (V.pushBack slots next, next + 1)
-    else (V.pushBack slots (0 - 1), next)
+slotStep d (slots, next) s
+  | loops (dfaTrans d) (dfaClasses d) s = (V.pushBack slots next, next + 1)
+  | otherwise = (V.pushBack slots (0 - 1), next)
 
 loops : Array Int -> Int -> Int -> Bool
 loops trans wide s = V.any (\c -> arrayGetOr (0 - 1) trans (s * wide + c) == s) (V.range 0 wide)
@@ -751,7 +753,9 @@ loopByte d slots tbl b =
 
 @terminating
 pow2 : Int -> Int
-pow2 k = if k <= 0 then 1 else 2 * pow2 (k - 1)
+pow2 k
+  | k <= 0 = 1
+  | otherwise = 2 * pow2 (k - 1)
 
 -- State `s` as a function. It notes the match it makes, if it accepts; stays
 -- on its loop bytes, if it has any; and otherwise dispatches on the class.
@@ -825,10 +829,10 @@ armTo t s wide trans to =
 -- it, for each variant the lexer makes (`ids`: every one but the `@virtual`).
 -- The last arm needs no test: the table answers with nothing else.
 arms : String -> Vector (Vector TokenTree) -> Vector Int -> String
-arms name variants ids =
-  if V.isEmpty ids
-    then name
-    else V.foldl
+arms name variants ids
+  | V.isEmpty ids = name
+  | otherwise =
+    V.foldl
       (\acc k ->
         let
           i = V.getOr 0 ids k
@@ -856,10 +860,10 @@ literalOf : Array Int -> String
 literalOf a = "\"" ++ S.concatAll (V.toList (V.map literalByte (V.fromArray a))) ++ "\""
 
 literalByte : Int -> String
-literalByte b =
-  if b == 34 or b == 92 or b == 36
-    then "\\" ++ charText b
-    else if b >= 32 and b < 127 then charText b else "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
+literalByte b
+  | b == 34 or b == 92 or b == 36 = "\\" ++ charText b
+  | b >= 32 and b < 127 = charText b
+  | otherwise = "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
 
 charText : Int -> String
 charText b = S.fromChars (charFromCode b :: Nil)

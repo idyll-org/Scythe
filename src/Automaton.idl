@@ -99,10 +99,10 @@ readInts s =
 
 @terminating
 readFrom : Array UInt8 -> Int -> Int -> Vector Int -> Int -> Bool -> Bool -> Vector Int
-readFrom bytes n i out cur neg any =
-  if i >= n
-    then (if any then V.pushBack out (signed cur neg) else out)
-    else let
+readFrom bytes n i out cur neg any
+  | i >= n = if any then V.pushBack out (signed cur neg) else out
+  | otherwise =
+    let
       b = toInt (arrayGetOr (toUInt8 0) bytes i)
     -- `,` ends a number, `-` opens a negative one, and anything else is a digit.
     in if b == 44
@@ -112,7 +112,9 @@ readFrom bytes n i out cur neg any =
         else readFrom bytes n (i + 1) out (cur * 10 + (b - 48)) neg True
 
 signed : Int -> Bool -> Int
-signed cur neg = if neg then 0 - cur else cur
+signed cur neg
+  | neg = 0 - cur
+  | otherwise = cur
 
 -- The numbers in `s` as the bytes of a string: a table packed one byte to an
 -- entry, where `readInts` spends a word on each. Read with `stringByteAt`,
@@ -192,7 +194,9 @@ lowOf : (Int, Int) -> Int
 lowOf (lo, _) = lo
 
 gaps : List (Int, Int) -> Int -> Vector (Int, Int) -> Vector (Int, Int)
-gaps Nil at sofar = if at <= 255 then V.pushBack sofar (at, 255) else sofar
+gaps Nil at sofar
+  | at <= 255 = V.pushBack sofar (at, 255)
+  | otherwise = sofar
 gaps ((lo, hi) :: rest) at sofar =
   let
     kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
@@ -495,8 +499,9 @@ renumber : Vector Bool -> Vector Int
 renumber live = case V.foldl renumberStep (V.empty, 0) live of (ids, _) -> ids
 
 renumberStep : (Vector Int, Int) -> Bool -> (Vector Int, Int)
-renumberStep (ids, next) b =
-  if b then (V.pushBack ids next, next + 1) else (V.pushBack ids none, next)
+renumberStep (ids, next) b
+  | b = (V.pushBack ids next, next + 1)
+  | otherwise = (V.pushBack ids none, next)
 
 -- --- merging equivalent states --------------------------------------------------
 --

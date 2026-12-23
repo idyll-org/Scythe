@@ -68,8 +68,9 @@ splitStep
   -> (Vector (Vector TokenTree), Vector TokenTree)
   -> TokenTree
   -> (Vector (Vector TokenTree), Vector TokenTree)
-splitStep sep (done, current) t =
-  if isPunct sep t then (V.pushBack done current, V.empty) else (done, V.pushBack current t)
+splitStep sep (done, current) t
+  | isPunct sep t = (V.pushBack done current, V.empty)
+  | otherwise = (done, V.pushBack current t)
 
 -- --- reading the text ------------------------------------------------------------
 
@@ -83,7 +84,9 @@ tokenize source =
     Ok (ts, at) -> if at < stringByteLength source then Err "a `)` with no `(` before it" else Ok ts
 
 byteOf : String -> Int -> Int
-byteOf s i = if i >= 0 and i < stringByteLength s then stringByteAt s i else 0 - 1
+byteOf s i
+  | i >= 0 and i < stringByteLength s = stringByteAt s i
+  | otherwise = 0 - 1
 
 isWordStart : Int -> Bool
 isWordStart b = (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95
@@ -126,15 +129,23 @@ trees s n at sofar =
               in trees s n e (V.pushBack sofar (Punct (stringSlice s at e)))
 
 charWidth : Int -> Int
-charWidth b = if b < 128 then 1 else if b < 224 then 2 else if b < 240 then 3 else 4
+charWidth b
+  | b < 128 = 1
+  | b < 224 = 2
+  | b < 240 = 3
+  | otherwise = 4
 
 @terminating
 lineEnd : String -> Int -> Int -> Int
-lineEnd s n at = if at >= n or byteOf s at == 10 then at else lineEnd s n (at + 1)
+lineEnd s n at
+  | at >= n or byteOf s at == 10 = at
+  | otherwise = lineEnd s n (at + 1)
 
 @terminating
 wordEnd : String -> Int -> Int -> Int
-wordEnd s n at = if at < n and isWordByte (byteOf s at) then wordEnd s n (at + 1) else at
+wordEnd s n at
+  | at < n and isWordByte (byteOf s at) = wordEnd s n (at + 1)
+  | otherwise = at
 
 bytesText : Vector Int -> String
 bytesText bytes = bytesToStringV (V.map toUInt8 bytes)
@@ -172,14 +183,19 @@ stringLit s n at sofar =
               else stringLit s n (at + 2) (V.pushBack sofar (simpleEscape e))
 
 simpleEscape : Int -> Int
-simpleEscape e =
-  if e == 110 then 10 else if e == 116 then 9 else if e == 114 then 13 else if e == 48 then 0 else e
+simpleEscape e
+  | e == 110 = 10
+  | e == 116 = 9
+  | e == 114 = 13
+  | e == 48 = 0
+  | otherwise = e
 
 hexValue : Int -> Int
-hexValue b =
-  if b >= 48 and b <= 57
-    then b - 48
-    else if b >= 97 and b <= 102 then b - 87 else if b >= 65 and b <= 70 then b - 55 else 0 - 1
+hexValue b
+  | b >= 48 and b <= 57 = b - 48
+  | b >= 97 and b <= 102 = b - 87
+  | b >= 65 and b <= 70 = b - 55
+  | otherwise = 0 - 1
 
 @terminating
 hexRun : String -> Int -> Int -> Int -> (Int, Int)
@@ -197,19 +213,12 @@ hexRun2 s at =
 
 -- A code point's UTF-8 bytes.
 utf8 : Int -> Vector Int
-utf8 c =
-  if c < 128
-    then V.singleton c
-    else if c < 2048
-      then V.fromList #[192 + c / 64, 128 + c % 64]
-      else if c < 65536
-        then V.fromList #[224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]
-        else V.fromList #[
-          240 + c / 262144,
-          128 + (c / 4096) % 64,
-          128 + (c / 64) % 64,
-          128 + c % 64
-        ]
+utf8 c
+  | c < 128 = V.singleton c
+  | c < 2048 = V.fromList #[192 + c / 64, 128 + c % 64]
+  | c < 65536 = V.fromList #[224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]
+  | otherwise =
+    V.fromList #[240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]
 
 -- --- reading the declaration ---------------------------------------------------
 

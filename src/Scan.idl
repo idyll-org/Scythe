@@ -74,10 +74,10 @@ scanFrom
   -> Int
   -> Vector (Lexed a)
   -> Result Error (Vector (Lexed a))
-scanFrom d skip make input n at sofar =
-  if at >= n
-    then Ok sofar
-    else let
+scanFrom d skip make input n at sofar
+  | at >= n = Ok sofar
+  | otherwise =
+    let
       r = matchFrom d input at
       id = matchId r
       upto = matchEnd r
@@ -118,10 +118,10 @@ foldFrom
   -> Int
   -> b
   -> Result Error b
-foldFrom d skip make f n input at acc =
-  if at >= n
-    then Ok acc
-    else let
+foldFrom d skip make f n input at acc
+  | at >= n = Ok acc
+  | otherwise =
+    let
       r = matchFrom d input at
       id = matchId r
       upto = matchEnd r
@@ -135,10 +135,10 @@ foldFrom d skip make f n input at acc =
 -- most -- one per skipped pattern -- so a walk over them beats anything cleverer.
 @terminating
 skipped : Array Int -> Int -> Int -> Bool
-skipped skip id i =
-  if i >= arrayLen skip
-    then False
-    else if arrayGetOr (0 - 1) skip i == id then True else skipped skip id (i + 1)
+skipped skip id i
+  | i >= arrayLen skip = False
+  | arrayGetOr (0 - 1) skip i == id = True
+  | otherwise = skipped skip id (i + 1)
 
 -- --- what a generated lexer calls ----------------------------------------------
 --
