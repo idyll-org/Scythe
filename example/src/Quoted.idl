@@ -1,0 +1,35 @@
+-- A lexer whose patterns are read over characters: `@utf8` on the type. `.`,
+-- a negated class and `\D \W \S` then take a whole character, however many
+-- bytes it is, as logos does with a `&str` -- so a pattern written for logos
+-- can be copied as it is. Without it, they take one byte.
+
+use Scythe (token, errorAt, Lexed, Error)
+use Scythe.Derive (deriveLexer)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Test (assertEq)
+
+@derive(Lexer, PartialEq, Debug)
+@utf8
+@pub
+data Quoted
+  = @regex("'[^'\\\\\n]'") Char String
+    | @regex("[ ]+") @skip Space
+
+quoted : String -> Result Int (Vector Quoted)
+quoted input =
+  case lexQuotedAll input of
+    Ok ts -> Ok (V.map token ts)
+    Err e -> Err (errorAt e)
+
+@test
+aCharacterLiteralIsOneCharacterOfAnyWidth : () -> () ! Test
+aCharacterLiteralIsOneCharacterOfAnyWidth u =
+  let
+    _ =
+      assertEq (quoted "'a' '\u{e9}' '\u{221e}'") (Ok (V.fromList #[
+        Quoted.Char "'a'",
+        Quoted.Char "'\u{e9}'",
+        Quoted.Char "'\u{221e}'"
+      ])) "one byte, two and three"
+  in assertEq (quoted "'ab'") (Err 0) "two characters are not one"

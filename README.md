@@ -79,10 +79,11 @@ passes — differing only in when the machine is built and whether it is written
 out as code or walked as tables:
 
 - **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex`,
-  `@skip`, `@priority` and `@virtual` on the variants, `@skip("…")` and
-  `@strict` on the type, and the lexer written as code beside it, a function
-  per state, every time the package is compiled. A pattern that is not one is
-  a compile error at its variant. The one to use for a fixed grammar.
+  `@skip`, `@priority` and `@virtual` on the variants, `@skip("…")`, `@utf8`
+  and `@strict` on the type, and the lexer written as code beside it, a
+  function per state, every time the package is compiled. A pattern that is
+  not one is a compile error at its variant. The one to use for a fixed
+  grammar.
 - **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the same
   declaration from a `.scythe` file and writes the same code into a module to
   check in: the derive's work moved to a step before the build, for a grammar
@@ -264,6 +265,29 @@ A pattern is bytes, not characters: classes, `.`, `*`, `+`, `?`, `|`,
 groups, `\d \w \s` and their negations, and `\xNN` for a single byte, which is
 how a pattern names one of UTF-8's above 127. A `@token`'s text is matched
 exactly, a character at a time.
+
+`@utf8` above the type reads its patterns over characters instead, as logos
+reads them for a `&str` (`#[logos(utf8 = true)]`, its default): `.`, a negated
+class and `\D \W \S` match one whole character other than the ones they
+leave out, however many bytes it takes, and never half of one; a class may
+name characters above 127 (`[é∞]`); a character of several bytes is one atom
+(`é+`); and `\xNN` is the character U+00NN. Each such class is written out as
+the UTF-8 byte sequences of its characters, as regex-syntax's `Utf8Sequences`
+cuts them, so the machine still reads a byte at a time and costs the same per
+byte. A pattern written for logos can then be copied as it is: `'[^'\\]'` is a
+character literal of one character, where over bytes `'é'` would not match
+it. `\d \w \s` stay ASCII, where regex-syntax's are Unicode classes, and
+surrogates are never matched. Without `@utf8` nothing changes: bytes are the
+default. The run-time lexer's way to the same is `lexerUtf8`, and the
+machinery's is `parseUtf8`.
+
+```idris
+@derive(Lexer, PartialEq, Debug)
+@utf8
+@pub data Quoted
+  = @regex("'[^'\\\\\n]'") Char String
+  | @regex("[ ]+") @skip Space
+```
 
 ## Using the machinery directly
 

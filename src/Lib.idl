@@ -14,13 +14,13 @@
 --     `reachBefore`.
 
 @pub
-use Scythe.Regex (Re, parse, priority, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, parseUtf8, priority, digits, wordBytes, spaces)
 @pub
 use Scythe.Automaton (readInts, Dfa, compile, overlaps, longest, longestFrom, matchFrom, matchFromBefore, reachFrom, reachFromBefore, packMatch, matchId, matchEnd, next, bytesOf, packBytes, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 @pub
 use Scythe.Scan (Lexed, Error, scan, foldScan, token, start, stop, errorAt, noTokens, pushToken, scanned, stuckAt, found, ended, yieldFound, yieldStuck)
 @pub
-use Scythe.Lexer (Rule, Make, Lexer, lexer, lexerDfa, literal, literalText, regex, regexText, skip, skipping, quoted, lex, lexAll, fold, nextAt, nextBefore, reach, reachBefore)
+use Scythe.Lexer (Rule, Make, Lexer, lexer, lexerUtf8, lexerDfa, literal, literalText, regex, regexText, skip, skipping, quoted, lex, lexAll, fold, nextAt, nextBefore, reach, reachBefore)
 @pub
 use Scythe.Decl (TokenTree, Declaration, tokenize, readDeclaration, declaration)
 @pub

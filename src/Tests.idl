@@ -6,7 +6,7 @@ use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
 use Std.Bool (not)
-use Scythe.Regex (Re, parse, priority, digits, wordBytes, spaces)
+use Scythe.Regex (Re, parse, parseUtf8, utf8Of, priority, digits, wordBytes, spaces)
 use Scythe.Regex.Re.*
 use Scythe.Automaton (Dfa, compile, overlaps, longest, next, readInts, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 use Scythe.Automaton.Dfa.*
@@ -268,6 +268,87 @@ patternsThatMatchTheSameTextOverlap u =
     (0, "[a-z]+"),
     (1, "[0-9]+")
   ]))) V.empty "none where none do"
+
+-- --- over characters (`parseUtf8`) -------------------------------------------------
+
+utf8DfaOf : List (Int, String) -> Dfa
+utf8DfaOf patterns =
+  compile (V.map (\(id, text) -> (id, orEmpty (parseUtf8 text))) (V.fromList patterns))
+
+byteRange : Int -> Int -> Re
+byteRange lo hi = Class False (vec #[(lo, hi)])
+
+-- Every character, as UTF-8: the nine sequences regex-syntax's
+-- `Utf8Sequences` gives for U+0000 to U+10FFFF, surrogates left out.
+@test
+everyCharacterIsNineByteSequences : () -> () ! Test
+everyCharacterIsNineByteSequences u =
+  let
+    cont = byteRange 128 191
+  in assertEq (utf8Of (vec #[(0, 1114111)])) (Alt (vec #[
+    byteRange 0 127,
+    Cat (vec #[byteRange 194 223, cont]),
+    Cat (vec #[byteRange 224 224, byteRange 160 191, cont]),
+    Cat (vec #[byteRange 225 236, cont, cont]),
+    Cat (vec #[byteRange 237 237, byteRange 128 159, cont]),
+    Cat (vec #[byteRange 238 239, cont, cont]),
+    Cat (vec #[byteRange 240 240, byteRange 144 191, cont, cont]),
+    Cat (vec #[byteRange 241 243, cont, cont, cont]),
+    Cat (vec #[byteRange 244 244, byteRange 128 143, cont, cont])
+  ])) "as regex-syntax cuts them"
+
+@test
+aDotIsACharacterOverCharacters : () -> () ! Test
+aDotIsACharacterOverCharacters u =
+  let
+    d = utf8DfaOf #[(0, ".")]
+    _ = assertEq (longest d "\u{e9}") (0, 2) "both bytes of `\u{e9}`"
+    _ = assertEq (longest d "\u{221e}") (0, 3) "all three of `\u{221e}`"
+    _ = assertEq (longest d "\u{1F600}") (0, 4) "all four of an emoji"
+    _ = assertEq (longest d "\n") (0 - 1, 0) "but not a newline"
+  in assertEq (longest (dfaOf #[(0, ".")]) "\u{e9}") (0, 1) "where over bytes it is one byte"
+
+@test
+aNegatedClassLeavesOutCharactersOverCharacters : () -> () ! Test
+aNegatedClassLeavesOutCharactersOverCharacters u =
+  let
+    d = utf8DfaOf #[(0, "'[^'\\\\\n]'")]
+    _ = assertEq (longest d "'\u{e9}'") (0, 4) "a character literal of two bytes"
+    _ = assertEq (longest d "'\u{1F600}'") (0, 6) "and of four"
+    _ = assertEq (longest d "'ab'") (0 - 1, 0) "but one character, not two"
+  in assertEq (longest (dfaOf #[
+    (0, "'[^'\\\\\n]'")
+  ]) "'\u{e9}'") (0 - 1, 0) "which over bytes is two bytes too many"
+
+@test
+aClassNamesCharactersOverCharacters : () -> () ! Test
+aClassNamesCharactersOverCharacters u =
+  let
+    d = utf8DfaOf #[(0, "[a\u{e9}\u{221e}]+")]
+    _ = assertEq (longest d "a\u{221e}\u{e9}b") (0, 6) "each named character, whole"
+    _ = assertEq (longest d "\u{e8}") (0 - 1, 0) "and nothing that merely shares a byte"
+    _ =
+      assertEq (longest (utf8DfaOf #[
+        (0, "\\xE9")
+      ]) "\u{e9}") (0, 2) "`\\xE9` is the character U+00E9"
+    _ =
+      assertEq (longest (utf8DfaOf #[
+        (0, "\u{e9}+")
+      ]) "\u{e9}\u{e9}") (0, 4) "a character repeats whole"
+    _ =
+      assertEq (longest (dfaOf #[
+        (0, "\u{e9}+")
+      ]) "\u{e9}\u{e9}") (0, 2) "where over bytes its last byte does"
+  in assertEq (longest (utf8DfaOf #[
+    (0, "\\D")
+  ]) "\u{e9}1") (0, 2) "a negated shorthand leaves out ASCII, takes characters"
+
+@test
+anAsciiClassIsTheSameEitherWay : () -> () ! Test
+anAsciiClassIsTheSameEitherWay u =
+  let
+    _ = assertEq (parseUtf8 "[a-z]+") (parse "[a-z]+") "a class of ASCII"
+  in assertEq (parseUtf8 "let") (parse "let") "and text"
 
 -- --- Scan --------------------------------------------------------------------------
 
