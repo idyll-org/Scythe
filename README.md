@@ -78,9 +78,10 @@ ways in share everything with it — the pattern reader, the automaton and its
 passes — differing only in when the machine is built and whether it is written
 out as code or walked as tables:
 
-- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex` and
-  `@skip` on the variants, `@skip("…")` on the type, and the lexer written as
-  code beside it, a function per state, every time the package is compiled.
+- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex`,
+  `@skip` and `@virtual` on the variants, `@skip("…")` on the type, and the
+  lexer written as code beside it, a function per state, every time the
+  package is compiled.
   A pattern that is not one is a compile error at its variant. The one to
   use for a fixed grammar.
 - **The generator** (`Scythe.Gen`, run by `scripts/generate.sh`) reads the same
@@ -94,8 +95,10 @@ out as code or walked as tables:
   `literalText` for a variant with a `String` field, `skip` for a variant's
   `@skip`, `skipping` for the type's — and builds the same machine when
   `lexer` is called, answering it or what is wrong with a pattern (the
-  derive's compile errors, at run time). `lex`, `lexAll`, `fold`, `nextAt`
-  and `reach` take it and answer what the derived functions answer. It walks
+  derive's compile errors, at run time). A variant with no rule is never
+  lexed, so the rules need not name every variant: that is `@virtual`.
+  `lex`, `lexAll`, `fold`, `nextAt`, `reach`, `nextBefore` and `reachBefore`
+  take it and answer what the derived functions answer. It walks
   the tables rather than code written for them, so it is the slower road
   (about a tenth the speed), and it pays for building the machine once per
   `lexer` call: bind it once and pass it down. It is for a grammar that is only
@@ -127,6 +130,8 @@ lexTokenAll : String -> Result Error (Vector (Lexed Token))
 foldToken : {b : Type} -> (b -> Token -> Int -> Int -> b ! e) -> b -> String -> Result Error b ! e
 nextToken : String -> Int -> Result Error (Maybe (Lexed Token))
 reachToken : String -> Int -> Int
+nextTokenBefore : String -> Int -> Int -> Result Error (Maybe (Lexed Token))
+reachTokenBefore : String -> Int -> Int -> Int
 ```
 
 - `lexToken input` — the tokens as a stream, for `Std.Stream`'s consumers
@@ -150,11 +155,56 @@ reachToken : String -> Int -> Int
 - `reachToken input at` — how far the machine reads from `at`: to the end of
   the longest match, or, where nothing matches, to where it stopped. That is
   the span logos gives the error it makes there -- `'ab'` stops after `'a`.
+- `nextTokenBefore input at end` and `reachTokenBefore input at end` — the
+  same two, reading `input` as if it stopped at byte `end`: nothing at `end`
+  or after it is read, and `Ok Nothing` is the answer at `end`. A part of a
+  text — the code inside a string's `${…}` hole, say — is lexed where it is,
+  without `stringSlice` cutting it out and every span then being moved back.
+  An `end` past the input is its end.
 - `token l`, `start l`, `stop l` — the token and the bytes it covers.
 - `errorAt e` — where a scan stopped, when nothing matched.
 
-The run-time lexer's `lex lx`, `lexAll lx`, `fold lx`, `nextAt lx` and
-`reach lx` are the same five.
+`@entry("…")` above the type, once for each, writes only the entry points it
+names — `lex`, `lexAll`, `fold`, `next`, `reach`, `nextBefore`,
+`reachBefore` — and only what they need. Without it, all of them are written.
+
+The run-time lexer's `lex lx`, `lexAll lx`, `fold lx`, `nextAt lx`,
+`reach lx`, `nextBefore lx` and `reachBefore lx` are the same seven.
+
+## A lexer checked in where Scythe is not a dependency
+
+What the generator writes names Std and Scythe by whole paths and nothing
+else, so it needs no `use` of its own. What it names of Scythe is the
+`Lexed` and `Error` types and a few one-line helpers in `Scythe.Scan`. A
+project that checks the generated module in without depending on Scythe —
+a compiler's bootstrap, say, that must build from its own tree — gives the
+generator the module that has them instead:
+
+```idris
+@runtime("MyCompiler.LexRuntime")
+@entry("next")
+@entry("nextBefore")
+@entry("reach")
+data Token
+  = …
+```
+
+The code then names `MyCompiler.LexRuntime.Lexed`,
+`MyCompiler.LexRuntime.found` and so on, and nothing of Scythe's. The module
+needs only the pieces the entry points written call:
+
+| entry point            | what it calls in the runtime                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `next`, `nextBefore`   | `Lexed`, `Error`, `found`, `ended`, `stuckAt`                   |
+| `lexAll`               | `Lexed`, `Error`, `noTokens`, `pushToken`, `scanned`, `stuckAt` |
+| `fold`                 | `Error`, `scanned`, `stuckAt`                                   |
+| `lex`                  | `Lexed`, `Error`, `yieldFound`, `yieldStuck`                    |
+| `reach`, `reachBefore` | nothing                                                         |
+
+[`example/src/Runtime.idl`](example/src/Runtime.idl) is all of them, copied
+from `Scythe.Scan` and needing nothing but Std: copy it, and its licence
+notice with it. [`example/src/Vendored.idl`](example/src/Vendored.idl) is a
+lexer over it.
 
 ## The declaration
 
@@ -164,7 +214,23 @@ type; with none, it derives `PartialEq` and `Debug`), any `@skip("…")` lines,
 then `data Name` (`@pub data Name` to export it; otherwise it is `@pub(pkg)`)
 and its variants, each `@token("text")` or `@regex("pattern")`, perhaps
 `@skip`, then the constructor and its fields. A variant with a `String` field
-is given the text that matched it. `--` comments are passed over. String
+is given the text that matched it.
+
+A variant marked `@virtual` has no pattern: it is part of the type, and the
+lexer never makes it. It is for tokens that code beside the lexer makes —
+the pieces of a string whose `${…}` holes are read by hand, or a token a
+later pass inserts, such as a layout rule's virtual braces — so that the one
+type covers them all. Being made by hand, it may have any fields. A variant
+with no pattern and no `@virtual` is still an error, so a forgotten pattern
+is not quietly made virtual.
+
+```idris
+@derive(Lexer, PartialEq, Debug)
+@pub data Token
+  = @regex("[a-z]+") Ident String
+  | @token("\"") Quote
+  | @virtual Hole Int Int
+``` `--` comments are passed over. String
 literals take `\\`, `\"`, `\n`, `\t`, `\r`, `\0`, `\xNN` and `\u{…}`.
 
 A pattern is bytes, not characters: classes, `.`, `*`, `+`, `?`, `|`,
@@ -220,8 +286,8 @@ What `src/Gen.idl` writes is logos's shape:
   a second table, which says of each byte whether the state stays put on it.
   That is logos's fast loop, and its trick of packing several such tables into
   the bits of one: seven to a byte here, because a string is UTF-8 and a lone
-  byte above 127 would not survive. (Where there are 128 classes or more, the
-  class table is a list of numbers read back once per call.)
+  byte above 127 would not survive. (Where there are 128 classes or more, a
+  class takes two bytes of the table, seven bits each.)
 - **one word per match.** A state answers where the longest match ended and
   which token it was as one `Int`, so nothing is allocated until a token is.
 - **the input is read where it is.** An Idyll string is bytes already, so it

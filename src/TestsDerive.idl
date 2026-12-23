@@ -78,6 +78,44 @@ aVariantWithoutAPatternIsReportedThere u =
     Err (Failure at why) -> assertEq at (Just "Plus") "at the variant"
     Ok _ -> assertTrue False "it should have given up"
 
+-- A `@virtual` variant is never made by the lexer, so it may carry anything,
+-- and be written as a signature too.
+@test
+aVirtualVariantTakesAnyFields : () -> () ! Test
+aVirtualVariantTakesAnyFields u =
+  let
+    hole = Ctor (Attr "virtual" Nil :: Nil) "Hole" (Var (Local "Int") :: Nil)
+    sig = E.Ctor.Sig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
+    plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil
+  in case derived (Data Nil Public "T" Nil (hole :: sig :: plus :: Nil)) of
+    Ok code ->
+      let
+        _ = assertTrue (not (S.contains "T.Hole" code)) "never made"
+      in assertTrue (S.contains "T.Plus" code) "beside one that is"
+    Err (Failure at why) -> assertTrue False why
+
+@test
+aVirtualVariantWithAPatternIsReportedThere : () -> () ! Test
+aVirtualVariantWithAPatternIsReportedThere u =
+  case derived (Data Nil Public "T" Nil (Ctor (Attr "virtual" Nil :: attr "token" "+" :: Nil) "Plus" Nil :: Ctor (attr "token" "-" :: Nil) "Minus" Nil :: Nil)) of
+    Err (Failure at why) -> assertEq at (Just "Plus") "at the variant"
+    Ok _ -> assertTrue False "it should have given up"
+
+-- `@entry` and `@runtime` on the type, as the generator reads them.
+@test
+theDeriveWritesWhatTheTypeAsksFor : () -> () ! Test
+theDeriveWritesWhatTheTypeAsksFor u =
+  let
+    plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil :: Nil
+    asked = attr "entry" "next" :: attr "runtime" "My.Lexing" :: Nil
+  in case derived (Data asked Public "T" Nil plus) of
+    Ok code ->
+      let
+        _ =
+          assertTrue (S.contains "\nnextT : String -> Int -> Result My.Lexing.Error" code) "`next`, over the runtime named"
+      in assertTrue (not (S.contains "lexT" code or S.contains "Scythe." code)) "and nothing else"
+    Err (Failure at why) -> assertTrue False why
+
 @test
 aTokenTakesNoFieldButItsText : () -> () ! Test
 aTokenTakesNoFieldButItsText u =

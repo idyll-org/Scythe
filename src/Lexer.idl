@@ -18,8 +18,9 @@
 -- is wrong with a pattern. Bind it once and pass it down: a top-level
 -- definition is worked out again at each use. The lexing functions take it
 -- first and answer exactly what the generated `lex…`, `lex…All`, `fold…`,
--- `next…` and `reach…` answer; `Gen.idl` writes those out as code, from the
--- same declaration, for a lexer that is fixed when its package is built.
+-- `next…`, `reach…`, `next…Before` and `reach…Before` answer; `Gen.idl`
+-- writes those out as code, from the same declaration, for a lexer that is
+-- fixed when its package is built.
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -27,7 +28,7 @@ use Std.Yield (Yield, yield)
 use Std.String as S
 use Std.Bool (not)
 use Scythe.Regex (Re, parse)
-use Scythe.Automaton (Dfa, compile, matchFrom, matchId, matchEnd, reachFrom)
+use Scythe.Automaton (Dfa, compile, matchFrom, matchFromBefore, matchId, matchEnd, reachFrom, reachFromBefore, bounded)
 use Scythe.Scan (Lexed, Error)
 use Scythe.Scan.Lexed.*
 use Scythe.Scan.Error.*
@@ -284,19 +285,29 @@ foldLexFrom lx f input n at acc =
 -- these tokens and another part with other ones is made of -- logos's `bump`
 -- and `morph`. `Ok Nothing` at the end of the input.
 @pub
-@terminating
 nextAt : {t : Type} -> Lexer t -> String -> Int -> Result Error (Maybe (Lexed t))
-nextAt lx input at =
-  if at >= stringByteLength input
+nextAt lx input at = nextFrom lx input (stringByteLength input) at
+
+-- The same, as if the input stopped at byte `end`: nothing at `end` or after
+-- it is read, so a part of a text -- a hole in a string literal, say -- is
+-- lexed where it is, without cutting it out. `Ok Nothing` at `end`.
+@pub
+nextBefore : {t : Type} -> Lexer t -> String -> Int -> Int -> Result Error (Maybe (Lexed t))
+nextBefore lx input at end = nextFrom lx input (bounded input end) at
+
+@terminating
+nextFrom : {t : Type} -> Lexer t -> String -> Int -> Int -> Result Error (Maybe (Lexed t))
+nextFrom lx input n at =
+  if at >= n
     then Ok Nothing
     else let
-      r = matchFrom (lexerDfa lx) input at
+      r = matchFromBefore (lexerDfa lx) input at n
       id = matchId r
       upto = matchEnd r
     in if id < 0 or upto <= at
       then Err (Unexpected at)
       else if dropped lx id
-        then nextAt lx input upto
+        then nextFrom lx input n upto
         else Ok (Just (Lexed (made lx id input at upto) at upto))
 
 -- How far the machine reads from byte `at`: to the end of the longest match,
@@ -305,3 +316,8 @@ nextAt lx input at =
 @pub
 reach : {t : Type} -> Lexer t -> String -> Int -> Int
 reach lx input at = reachFrom (lexerDfa lx) input at
+
+-- The same, reading no byte at `end` or after it.
+@pub
+reachBefore : {t : Type} -> Lexer t -> String -> Int -> Int -> Int
+reachBefore lx input at end = reachFromBefore (lexerDfa lx) input at end

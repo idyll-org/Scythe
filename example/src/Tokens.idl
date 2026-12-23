@@ -1,6 +1,7 @@
 -- A lexer for a small calculator: `@derive(Lexer)` writes `lexToken`,
--- `lexTokenAll`, `foldToken`, `nextToken` and `reachToken` beside the type
--- while the package is compiled, from the attributes on its variants.
+-- `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`, `nextTokenBefore`
+-- and `reachTokenBefore` beside the type while the package is compiled, from
+-- the attributes on its variants.
 --
 -- Whitespace and comments are matched like any token; `@skip` leaves them out
 -- of what is lexed. Without it they are tokens too, which is what a lossless
