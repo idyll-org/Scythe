@@ -277,7 +277,7 @@ oldToken (OldLexed t _ _) = t
 
 -- Where a scan gave up, and on what.
 @pub
-data OldError = OldUnexpected Int
+data OldError = Unexpected Int
 
 use OldError.*
 
@@ -318,7 +318,7 @@ oldScanning d skip make input bytes at sofar =
         -- A pattern that matches nothing at all would leave the scan where it is,
         -- so it counts as no match: better an error than a loop.
         if id < 0 or upto <= at
-          then Err (OldUnexpected at)
+          then Err (Unexpected at)
           else let
             kept =
               if V.elem id skip

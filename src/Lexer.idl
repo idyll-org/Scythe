@@ -42,34 +42,34 @@ use Make.*
 
 -- One line of the declaration.
 --
--- A variant (`RVariant`) is its pattern -- text to match exactly, for
+-- A variant (`Variant`) is its pattern -- text to match exactly, for
 -- `literal`, or a pattern, for `regex` -- what it makes, and whether it is
--- skipped. A type-level skip (`RSkip`) is a pattern with no variant of its own.
+-- skipped. A type-level skip (`Skip`) is a pattern with no variant of its own.
 @pub
-data Rule t = RVariant Bool String (Make t) Bool | RSkip String
+data Rule t = Variant Bool String (Make t) Bool | Skip String
 
 use Rule.*
 
 -- `@token("…") Ctor`: text matched exactly.
 @pub
 literal : {t : Type} -> String -> t -> Rule t
-literal text x = RVariant True text (Fixed x) False
+literal text x = Variant True text (Fixed x) False
 
 -- `@token("…") Ctor String`: the same, given its text.
 @pub
 literalText : {t : Type} -> String -> (String -> t) -> Rule t
-literalText text f = RVariant True text (Text f) False
+literalText text f = Variant True text (Text f) False
 
 -- `@regex("…") Ctor`: a pattern.
 @pub
 regex : {t : Type} -> String -> t -> Rule t
-regex pattern x = RVariant False pattern (Fixed x) False
+regex pattern x = Variant False pattern (Fixed x) False
 
 -- `@regex("…") Ctor String`: a pattern, and the token given the text that
 -- matched it.
 @pub
 regexText : {t : Type} -> String -> (String -> t) -> Rule t
-regexText pattern f = RVariant False pattern (Text f) False
+regexText pattern f = Variant False pattern (Text f) False
 
 -- `@skip` on a variant: matched like any other -- so it competes for the
 -- longest match in the order it is declared -- and then left out of what is
@@ -77,15 +77,15 @@ regexText pattern f = RVariant False pattern (Text f) False
 -- from.
 @pub
 skip : {t : Type} -> Rule t -> Rule t
-skip (RVariant lit p m _) = RVariant lit p m True
-skip (RSkip p) = RSkip p
+skip (Variant lit p m _) = Variant lit p m True
+skip (Skip p) = Skip p
 
 -- `@skip("…")` on the type: a pattern with no variant of its own, skipped.
 -- These are numbered after every variant, wherever they are written, so that
 -- a token always beats them when both could match.
 @pub
 skipping : {t : Type} -> String -> Rule t
-skipping pattern = RSkip pattern
+skipping pattern = Skip pattern
 
 -- A machine, what each of its variants makes, how many variants there are,
 -- and which of them are skipped.
@@ -112,16 +112,16 @@ lexer rules =
       Ok (Lexer (compile res) (V.map makeOf variants) (V.len variants) (V.map skippedRule variants))
 
 isVariant : {t : Type} -> Rule t -> Bool
-isVariant (RVariant _ _ _ _) = True
-isVariant (RSkip _) = False
+isVariant (Variant _ _ _ _) = True
+isVariant (Skip _) = False
 
 skippedRule : {t : Type} -> Rule t -> Bool
-skippedRule (RVariant _ _ _ s) = s
-skippedRule (RSkip _) = True
+skippedRule (Variant _ _ _ s) = s
+skippedRule (Skip _) = True
 
 makeOf : {t : Type} -> Rule t -> Make t
-makeOf (RVariant _ _ m _) = m
-makeOf (RSkip _) = Text (\s -> makeNothing s)
+makeOf (Variant _ _ m _) = m
+makeOf (Skip _) = Text (\s -> makeNothing s)
 
 -- Never called: a type-level skip makes no token.
 @terminating
@@ -147,15 +147,15 @@ collectRule acc rule =
 
 -- A rule's pattern: a literal is text to match exactly, a regex is a pattern.
 patternOfRule : {t : Type} -> Rule t -> Result String Re
-patternOfRule (RVariant True text _ _) =
+patternOfRule (Variant True text _ _) =
   case parse (quoted text) of
     Err why -> Err ("a `literal` that cannot be matched: " ++ why)
     Ok re -> Ok re
-patternOfRule (RVariant False pattern _ _) =
+patternOfRule (Variant False pattern _ _) =
   case parse pattern of
     Err why -> Err ("a `regex` that is not a pattern: " ++ why)
     Ok re -> Ok re
-patternOfRule (RSkip pattern) =
+patternOfRule (Skip pattern) =
   case parse pattern of
     Err why -> Err ("a `skipping` pattern that is not a pattern: " ++ why)
     Ok re -> Ok re
