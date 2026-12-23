@@ -51,7 +51,7 @@ use Std.Bool (not)
 use Scythe.Regex (Re, parse)
 use Scythe.Automaton (Dfa, compile, dfaClassOf, dfaTrans, dfaAccepts, dfaClasses, dfaStates)
 use Scythe.Lexer (quoted)
-use Scythe.Decl (TokenTree, Declaration, tokenize, isWord, readDeclaration, attributeArgs, skippedIds, ctorOf, takesText, fieldsOf)
+use Scythe.Decl (TokenTree, Declaration, tokenize, isWord, readDeclaration, attributeArgs, skippedIds, ctorOf, takesText, fieldsOf, isVirtual)
 use Scythe.Decl.Declaration.*
 
 -- The Idyll source of the lexer `source` declares -- the type and the lexer
@@ -97,22 +97,40 @@ variantText v = S.join " " (V.toList (V.pushFront (fieldsOf v) (ctorOf v)))
 -- --- the patterns, in the order the machine numbers them ----------------------
 
 -- Every variant's pattern, then every `@skip`: the skipped ones come last so
--- that a token always beats whitespace when both could match.
+-- that a token always beats whitespace when both could match. A `@virtual`
+-- variant has none, and keeps its number all the same, so a variant's number
+-- is where it is in the declaration.
 @pub
 patterns : Vector (Vector TokenTree) -> Vector String -> Result String (Vector (Int, Re))
 patterns variants skips =
-  case collect variants 0 V.empty of
-    Err why -> Err why
-    Ok res -> collectSkips skips (V.len variants) res
+  if not (V.isEmpty variants) and V.all isVirtual variants
+    then Err "every variant is `@virtual`: give one a `@token` or a `@regex`, so there is something to lex"
+    else case collect variants 0 V.empty of
+      Err why -> Err why
+      Ok res -> collectSkips skips (V.len variants) res
 
 @terminating
 collect : Vector (Vector TokenTree) -> Int -> Vector (Int, Re) -> Result String (Vector (Int, Re))
 collect variants at sofar =
-  if at >= V.len variants
+  let
+    v = V.getOr V.empty variants at
+  in if at >= V.len variants
     then Ok sofar
-    else case patternOf (V.getOr V.empty variants at) of
-      Err why -> Err why
-      Ok re -> collect variants (at + 1) (V.pushBack sofar (at, re))
+    else if isVirtual v
+      then case virtualOf v of
+        Err why -> Err why
+        Ok _ -> collect variants (at + 1) sofar
+      else case patternOf v of
+        Err why -> Err why
+        Ok re -> collect variants (at + 1) (V.pushBack sofar (at, re))
+
+-- A `@virtual` variant as it should be: with no pattern.
+@pub
+virtualOf : Vector TokenTree -> Result String ()
+virtualOf v =
+  if V.isEmpty (attributeArgs v "token") and V.isEmpty (attributeArgs v "regex")
+    then Ok ()
+    else Err ("`" ++ ctorOf v ++ "` is `@virtual`, which the lexer never makes, and has a pattern all the same: take one or the other off")
 
 collectSkips : Vector String -> Int -> Vector (Int, Re) -> Result String (Vector (Int, Re))
 collectSkips skips base sofar =
@@ -147,7 +165,7 @@ patternOf v =
       then case parse (V.getOr "" pattern 0) of
         Err why -> Err ("a `@regex` that is not a pattern: " ++ why)
         Ok re -> Ok re
-      else Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`")
+      else Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`, or mark it `@virtual` if the lexer never makes it")
 
 -- --- writing the lexer ---------------------------------------------------------
 
@@ -264,7 +282,8 @@ writtenWith (Options entries runtime) name skips variants d =
       "\n",
       t,
       "Make id input at upto =\n  ",
-      arms name variants (V.range 0 count),
+      arms name variants (V.filter (\i ->
+        not (isVirtual (V.getOr V.empty variants i))) (V.range 0 count)),
       "\n\n"
     ]),
     only (wants "lexAll") (S.concatAll #[
@@ -648,20 +667,22 @@ armTo t s wide trans to =
   in "if " ++ test ++ " then " ++ t ++ "S" ++ showInt to ++ " c l input n (i + 1) here"
 
 -- `if id == 0 then Type.Plus else …`, and a token that takes the text is given
--- it. The last arm needs no test: the table answers with nothing else.
+-- it, for each variant the lexer makes (`ids`: every one but the `@virtual`).
+-- The last arm needs no test: the table answers with nothing else.
 arms : String -> Vector (Vector TokenTree) -> Vector Int -> String
 arms name variants ids =
   if V.isEmpty ids
     then name
     else V.foldl
-      (\acc i ->
+      (\acc k ->
         let
+          i = V.getOr 0 ids k
           ctor = build name (V.getOr V.empty variants i)
-        in if i + 1 == V.len ids
+        in if k + 1 == V.len ids
           then acc ++ ctor
           else acc ++ "if id == " ++ showInt i ++ " then " ++ ctor ++ " else ")
       ""
-      ids
+      (V.range 0 (V.len ids))
 
 build : String -> Vector TokenTree -> String
 build name v =
