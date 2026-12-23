@@ -161,8 +161,47 @@ reachTokenBefore : String -> Int -> Int -> Int
 - `token l`, `start l`, `stop l` — the token and the bytes it covers.
 - `errorAt e` — where a scan stopped, when nothing matched.
 
+`@entry("…")` above the type, once for each, writes only the entry points it
+names — `lex`, `lexAll`, `fold`, `next`, `reach`, `nextBefore`,
+`reachBefore` — and only what they need. Without it, all of them are written.
+
 The run-time lexer's `lex lx`, `lexAll lx`, `fold lx`, `nextAt lx`,
 `reach lx`, `nextBefore lx` and `reachBefore lx` are the same seven.
+
+## A lexer checked in where Scythe is not a dependency
+
+What the generator writes names Std and Scythe by whole paths and nothing
+else, so it needs no `use` of its own. What it names of Scythe is the
+`Lexed` and `Error` types and a few one-line helpers in `Scythe.Scan`. A
+project that checks the generated module in without depending on Scythe —
+a compiler's bootstrap, say, that must build from its own tree — gives the
+generator the module that has them instead:
+
+```idris
+@runtime("MyCompiler.LexRuntime")
+@entry("next")
+@entry("nextBefore")
+@entry("reach")
+data Token
+  = …
+```
+
+The code then names `MyCompiler.LexRuntime.Lexed`,
+`MyCompiler.LexRuntime.found` and so on, and nothing of Scythe's. The module
+needs only the pieces the entry points written call:
+
+| entry point            | what it calls in the runtime                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `next`, `nextBefore`   | `Lexed`, `Error`, `found`, `ended`, `stuckAt`                   |
+| `lexAll`               | `Lexed`, `Error`, `noTokens`, `pushToken`, `scanned`, `stuckAt` |
+| `fold`                 | `Error`, `scanned`, `stuckAt`                                   |
+| `lex`                  | `Lexed`, `Error`, `yieldFound`, `yieldStuck`                    |
+| `reach`, `reachBefore` | nothing                                                         |
+
+[`example/src/Runtime.idl`](example/src/Runtime.idl) is all of them, copied
+from `Scythe.Scan` and needing nothing but Std: copy it, and its licence
+notice with it. [`example/src/Vendored.idl`](example/src/Vendored.idl) is a
+lexer over it.
 
 ## The declaration
 
@@ -228,8 +267,8 @@ What `src/Gen.idl` writes is logos's shape:
   a second table, which says of each byte whether the state stays put on it.
   That is logos's fast loop, and its trick of packing several such tables into
   the bits of one: seven to a byte here, because a string is UTF-8 and a lone
-  byte above 127 would not survive. (Where there are 128 classes or more, the
-  class table is a list of numbers read back once per call.)
+  byte above 127 would not survive. (Where there are 128 classes or more, a
+  class takes two bytes of the table, seven bits each.)
 - **one word per match.** A state answers where the longest match ended and
   which token it was as one `Int`, so nothing is allocated until a token is.
 - **the input is read where it is.** An Idyll string is bytes already, so it
