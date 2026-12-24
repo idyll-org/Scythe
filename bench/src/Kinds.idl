@@ -39,7 +39,6 @@ scytheKindS0 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let
       k = stringByteAt c b
     in if k == 1 or k == 2
       then scytheKindS1 c l input n (i + 1) here
@@ -105,7 +104,8 @@ scytheKindS6 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let k = stringByteAt c b in if k == 7 then scytheKindS12 c l input n (i + 1) here else here
+      k = stringByteAt c b
+    in if k == 7 then scytheKindS12 c l input n (i + 1) here else here
 
 @terminating
 scytheKindS7 : String -> String -> String -> Int -> Int -> Int -> Int
@@ -154,7 +154,6 @@ scytheKindS11 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let
       k = stringByteAt c b
     in if k == 10 or k == 12 or k == 14 or k == 15
       then scytheKindS10 c l input n (i + 1) here
@@ -182,7 +181,8 @@ scytheKindS13 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let k = stringByteAt c b in if k == 10 then scytheKindS15 c l input n (i + 1) here else here
+      k = stringByteAt c b
+    in if k == 10 then scytheKindS15 c l input n (i + 1) here else here
 
 @terminating
 scytheKindS14 : String -> String -> String -> Int -> Int -> Int -> Int
@@ -193,7 +193,6 @@ scytheKindS14 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let
       k = stringByteAt c b
     in if k == 10 or k == 12 or k == 13 or k == 14
       then scytheKindS10 c l input n (i + 1) here
@@ -221,7 +220,6 @@ scytheKindS16 c l input n i best =
     then here
     else let
       b = stringByteAt input i
-    in let
       k = stringByteAt c b
     in if k == 10 or k == 12 or k == 13 or k == 14 or k == 15
       then scytheKindS10 c l input n (i + 1) here
