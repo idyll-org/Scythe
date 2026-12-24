@@ -1,4 +1,4 @@
-//! The same grammar, the same bytes and the same method as `bench/`, so that
+//! The same grammar, the same bytes and the same method as `Bench/`, so that
 //! the two sets of numbers can be put next to each other.
 //!
 //! Best of a few runs rather than a mean: the work is deterministic, so the
@@ -10,7 +10,7 @@ use logos::Logos;
 use std::hint::black_box;
 use std::time::Instant;
 
-/// The grammar as `bench/src/Lib.mw` declares it, variant for variant.
+/// The grammar as `Bench/src/Lib.mw` declares it, variant for variant.
 #[derive(Logos, Debug, PartialEq)]
 #[logos(skip r"[ \t\r\n]+")]
 #[logos(skip(r"--[^\n]*", allow_greedy = true))]
@@ -108,7 +108,7 @@ fn main() {
         Ok(t) => t,
         Err(e) => {
             eprintln!("could not read {path}: {e}");
-            eprintln!("run this from `bench/rust`, or pass the path to corpus.calc");
+            eprintln!("run this from `Bench/rust`, or pass the path to corpus.calc");
             std::process::exit(1);
         }
     };

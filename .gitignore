@@ -1,5 +1,5 @@
 /target/
-/example/target/
-/bench/target/
-/bench/rust/target/
-/scripts/generate/target/
+/Example/target/
+/Bench/target/
+/Bench/rust/target/
+/scripts/Generate/target/

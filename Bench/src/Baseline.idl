@@ -5,7 +5,7 @@
 -- construction with no pruning and no merging, a table of byte ranges per
 -- state searched linearly on every byte, and an input turned into a persistent
 -- vector so that reading one byte walks a tree. `Scythe.Automaton` is what it
--- became; `bench` runs the two over the same bytes.
+-- became; `Bench` runs the two over the same bytes.
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
