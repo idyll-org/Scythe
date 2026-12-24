@@ -50,11 +50,10 @@ use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, virtualOf, stri
 @pub
 deriveLexer : Data -> List Decl ! Elab
 deriveLexer d =
-  let
-    name = E.dataName d
-    reader = readerFor (E.hasAttr "utf8" (E.dataAttrs d))
-    skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
-    variants = V.fromList (variantsOf reader (E.dataCtors d))
+  let name = E.dataName d
+      reader = readerFor (E.hasAttr "utf8" (E.dataAttrs d))
+      skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
+      variants = V.fromList (variantsOf reader (E.dataCtors d))
   in if not (L.isEmpty (E.dataParams d))
     then E.failAt name "a token type takes no parameters"
     else case (patternsWith reader variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
@@ -83,8 +82,7 @@ variantsOf reader (E.Ctor.Sig attrs name ty :: rest)
 variantsOf reader (Ctor attrs name fields :: rest)
   | E.hasAttr "virtual" attrs = virtualVariant reader attrs name rest
   | otherwise =
-    let
-      v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
+    let v = V.fromList (L.append (attrTrees attrs) (Word name :: fieldTrees name fields))
     in case patternOfWith reader v of
       Err why -> E.failAt name why
       Ok re -> v :: variantsOf reader rest
@@ -98,8 +96,7 @@ virtualVariant
   -> List Ctor
   -> List (Vector TokenTree) ! Elab
 virtualVariant reader attrs name rest =
-  let
-    v = V.fromList (L.append (attrTrees attrs) (Word name :: Nil))
+  let v = V.fromList (L.append (attrTrees attrs) (Word name :: Nil))
   in case virtualOf v of
     Err why -> E.failAt name why
     Ok _ -> v :: variantsOf reader rest

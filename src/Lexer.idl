@@ -112,9 +112,8 @@ lexerUtf8 rules = lexerWith parseUtf8 rules
 
 lexerWith : {t : Type} -> (String -> Result String Re) -> Vector (Rule t) -> Result String (Lexer t)
 lexerWith reader rules =
-  let
-    variants = V.filter isVariant rules
-    skips = V.filter (\r -> not (isVariant r)) rules
+  let variants = V.filter isVariant rules
+      skips = V.filter (\r -> not (isVariant r)) rules
   in case patterns reader variants skips of
     Err why -> Err why
     Ok res ->
@@ -222,17 +221,15 @@ streamFrom : {t : Type} -> Lexer t -> String -> Int -> Int -> () ! Yield (Result
 streamFrom lx input n at
   | at >= n = ()
   | otherwise =
-    let
-      r = matchFrom (lexerDfa lx) input at
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFrom (lexerDfa lx) input at
+        id = matchId r
+        upto = matchEnd r
     in if id < 0 or upto <= at
       then yield (Err (Unexpected at))
       else if dropped lx id
         then streamFrom lx input n upto
-        else let
-          _ = yield (Ok (Lexed (made lx id input at upto) at upto))
-        in streamFrom lx input n upto
+        else let _ = yield (Ok (Lexed (made lx id input at upto) at upto))
+             in streamFrom lx input n upto
 
 -- Every token in `input` at once, or where it stopped making sense.
 @pub
@@ -251,10 +248,9 @@ goFrom
 goFrom lx input n at sofar
   | at >= n = Ok sofar
   | otherwise =
-    let
-      r = matchFrom (lexerDfa lx) input at
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFrom (lexerDfa lx) input at
+        id = matchId r
+        upto = matchEnd r
     in if id < 0 or upto <= at
       then Err (Unexpected at)
       else if dropped lx id
@@ -286,10 +282,9 @@ foldLexFrom
 foldLexFrom lx f input n at acc
   | at >= n = Ok acc
   | otherwise =
-    let
-      r = matchFrom (lexerDfa lx) input at
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFrom (lexerDfa lx) input at
+        id = matchId r
+        upto = matchEnd r
     in if id < 0 or upto <= at
       then Err (Unexpected at)
       else if dropped lx id
@@ -316,10 +311,9 @@ nextFrom : {t : Type} -> Lexer t -> String -> Int -> Int -> Result Error (Maybe 
 nextFrom lx input n at
   | at >= n = Ok Nothing
   | otherwise =
-    let
-      r = matchFromBefore (lexerDfa lx) input at n
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFromBefore (lexerDfa lx) input at n
+        id = matchId r
+        upto = matchEnd r
     in if id < 0 or upto <= at
       then Err (Unexpected at)
       else if dropped lx id

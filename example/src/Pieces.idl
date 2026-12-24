@@ -27,13 +27,12 @@ pieces input =
 @test
 aVirtualVariantIsNeverLexed : () -> () ! Test
 aVirtualVariantIsNeverLexed u =
-  let
-    _ =
-      assertEq (pieces "ab $ cd") (Ok (V.fromList #[
-        Piece.Text "ab",
-        Piece.Dollar,
-        Piece.Text "cd"
-      ])) "the variants on either side of it keep their patterns"
+  let _ =
+        assertEq (pieces "ab $ cd") (Ok (V.fromList #[
+          Piece.Text "ab",
+          Piece.Dollar,
+          Piece.Text "cd"
+        ])) "the variants on either side of it keep their patterns"
   in assertEq (pieces "1") (Err 0) "and nothing lexes as it"
 
 @test

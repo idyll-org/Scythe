@@ -58,8 +58,7 @@ parseUtf8 pattern = parseIn True pattern
 -- `pattern` over characters (`u`) or bytes.
 parseIn : Bool -> String -> Result String Re
 parseIn u pattern =
-  let
-    bytes = V.map toInt (V.fromArray (stringToBytes pattern))
+  let bytes = V.map toInt (V.fromArray (stringToBytes pattern))
   in case alternation u bytes 0 of
     Err e -> Err e
     Ok (re, at) -> if at == V.len bytes then Ok re else Err "a `)` with no `(` before it"
@@ -90,8 +89,7 @@ sequence u bytes at = sequenceRest u bytes at V.empty
 @terminating
 sequenceRest : Bool -> Vector Int -> Int -> Vector Re -> Result String (Re, Int)
 sequenceRest u bytes at sofar =
-  let
-    b = byteAt bytes at
+  let b = byteAt bytes at
   in if b == 0 - 1 or b == 124 or b == 41
     then if V.len sofar == 1
       then Ok (V.getOr Empty sofar 0, at)
@@ -147,9 +145,8 @@ group u bytes at =
 -- `[abc]`, `[a-z0-9_]`, `[^ \t]`
 charClass : Bool -> Vector Int -> Int -> Result String (Re, Int)
 charClass u bytes at =
-  let
-    negated = byteAt bytes at == 94
-    from = if negated then at + 1 else at
+  let negated = byteAt bytes at == 94
+      from = if negated then at + 1 else at
   in case classItems u bytes from V.empty of
     Err e -> Err e
     Ok (ranges, next) ->
@@ -190,8 +187,7 @@ classByte u bytes at
   | u and b >= 192 = Ok (decoded bytes at, at + width b)
   | b != 92 = Ok (b, at + 1)
   | otherwise =
-    let
-      e = byteAt bytes (at + 1)
+    let e = byteAt bytes (at + 1)
     in if e == 0 - 1
       then Err "a `\\` at the end of a pattern"
       else if e == 120 then hexByte bytes (at + 2) else Ok (unescape e, at + 2)
@@ -296,9 +292,8 @@ classOf u negated ranges
 @pub
 utf8Of : Vector (Int, Int) -> Re
 utf8Of ranges =
-  let
-    seqs = V.concatMap (\r -> sequencesOf (lowOf r) (highOf r)) (V.concatMap noSurrogates ranges)
-    res = V.map sequenceRe seqs
+  let seqs = V.concatMap (\r -> sequencesOf (lowOf r) (highOf r)) (V.concatMap noSurrogates ranges)
+      res = V.map sequenceRe seqs
   in if V.len res == 1 then V.getOr Empty res 0 else Alt res
 
 sequenceRe : Vector (Int, Int) -> Re
@@ -312,8 +307,7 @@ codeGaps Nil at sofar
   | at <= 1114111 = V.pushBack sofar (at, 1114111)
   | otherwise = sofar
 codeGaps ((lo, hi) :: rest) at sofar =
-  let
-    kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
+  let kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
   in codeGaps rest (if hi + 1 > at then hi + 1 else at) kept
 
 -- A range of code points with the surrogates taken out.
@@ -372,10 +366,9 @@ encoded c
 -- The code point of the character whose first byte is at `at`.
 decoded : Vector Int -> Int -> Int
 decoded bytes at =
-  let
-    b = byteAt bytes at
-    n = width b
-    lead = if n == 2 then b - 192 else if n == 3 then b - 224 else b - 240
+  let b = byteAt bytes at
+      n = width b
+      lead = if n == 2 then b - 192 else if n == 3 then b - 224 else b - 240
   in V.foldl (\acc k -> acc * 64 + (byteAt bytes (at + k) - 128)) lead (V.range 1 n)
 
 -- How many bytes a character takes, from its first.

@@ -32,11 +32,10 @@ kindOf l = token l
 @test
 aLexerOverItsOwnRuntimeLexes : () -> () ! Test
 aLexerOverItsOwnRuntimeLexes u =
-  let
-    _ = assertEq (kindAt (nextKind "let x" 0)) (Just Kind.Let) "the keyword"
-    _ = assertEq (kindAt (nextKind "let x" 3)) (Just Kind.Name) "past the space"
-    _ = assertEq (kindAt (nextKindBefore "letter" 0 3)) (Just Kind.Let) "cut short"
-    _ = assertEq (reachKind "letter" 0) 6 "how far it reads"
+  let _ = assertEq (kindAt (nextKind "let x" 0)) (Just Kind.Let) "the keyword"
+      _ = assertEq (kindAt (nextKind "let x" 3)) (Just Kind.Name) "past the space"
+      _ = assertEq (kindAt (nextKindBefore "letter" 0 3)) (Just Kind.Let) "cut short"
+      _ = assertEq (reachKind "letter" 0) 6 "how far it reads"
   in assertEq (stoppedAt (nextKind "?" 0)) 0 "and where it stops, in the runtime's own error"
 
 stoppedAt : Result Error (Maybe (Lexed Kind)) -> Int

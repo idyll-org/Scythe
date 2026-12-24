@@ -33,9 +33,8 @@ oneByteNeedsNoSequence u = assertEq (parse "a") (Ok (Lit 97)) "one byte"
 @test
 repetitionsAreWrittenOut : () -> () ! Test
 repetitionsAreWrittenOut u =
-  let
-    _ = assertEq (parse "a*") (Ok (Star (Lit 97))) "star"
-    _ = assertEq (parse "a+") (Ok (Cat (vec #[Lit 97, Star (Lit 97)]))) "plus"
+  let _ = assertEq (parse "a*") (Ok (Star (Lit 97))) "star"
+      _ = assertEq (parse "a+") (Ok (Cat (vec #[Lit 97, Star (Lit 97)]))) "plus"
   in assertEq (parse "a?") (Ok (Alt (vec #[Lit 97, Empty]))) "option"
 
 @test
@@ -51,43 +50,38 @@ groupsNest u =
 @test
 classesAreRanges : () -> () ! Test
 classesAreRanges u =
-  let
-    _ = assertEq (parse "[a-z]") (Ok (Class False (vec #[(97, 122)]))) "a range"
-    _ = assertEq (parse "[abc]") (Ok (Class False (vec #[(97, 97), (98, 98), (99, 99)]))) "bytes"
-    _ = assertEq (parse "[^0-9]") (Ok (Class True (vec #[(48, 57)]))) "negated"
+  let _ = assertEq (parse "[a-z]") (Ok (Class False (vec #[(97, 122)]))) "a range"
+      _ = assertEq (parse "[abc]") (Ok (Class False (vec #[(97, 97), (98, 98), (99, 99)]))) "bytes"
+      _ = assertEq (parse "[^0-9]") (Ok (Class True (vec #[(48, 57)]))) "negated"
   in assertEq (parse "[a-]") (Ok (Class False (vec #[(97, 97), (45, 45)]))) "a hyphen at the end"
 
 @test
 theShorthandClassesAreClasses : () -> () ! Test
 theShorthandClassesAreClasses u =
-  let
-    _ = assertEq (parse "\\d") (Ok (Class False digits)) "digits"
-    _ = assertEq (parse "\\w") (Ok (Class False wordBytes)) "word bytes"
+  let _ = assertEq (parse "\\d") (Ok (Class False digits)) "digits"
+      _ = assertEq (parse "\\w") (Ok (Class False wordBytes)) "word bytes"
   in assertEq (parse "\\s") (Ok (Class False spaces)) "spaces"
 
 @test
 aByteIsWrittenInHex : () -> () ! Test
 aByteIsWrittenInHex u =
-  let
-    _ = assertEq (parse "\\xC3\\xA9") (Ok (Cat (vec #[Lit 195, Lit 169]))) "two bytes of UTF-8"
-    _ = assertEq (parse "[\\x80-\\xBF]") (Ok (Class False (vec #[(128, 191)]))) "a range of them"
+  let _ = assertEq (parse "\\xC3\\xA9") (Ok (Cat (vec #[Lit 195, Lit 169]))) "two bytes of UTF-8"
+      _ = assertEq (parse "[\\x80-\\xBF]") (Ok (Class False (vec #[(128, 191)]))) "a range of them"
   in assertTrue (isErr (parse "\\xG0")) "not hex"
 
 @test
 anEscapedMetacharacterIsItself : () -> () ! Test
 anEscapedMetacharacterIsItself u =
-  let
-    _ = assertEq (parse "\\.") (Ok (Lit 46)) "a full stop"
+  let _ = assertEq (parse "\\.") (Ok (Lit 46)) "a full stop"
   in assertEq (parse "\\n") (Ok (Lit 10)) "a newline"
 
 @test
 whatIsNotAPatternIsReported : () -> () ! Test
 whatIsNotAPatternIsReported u =
-  let
-    _ = assertTrue (isErr (parse "(a")) "an unclosed group"
-    _ = assertTrue (isErr (parse "a)")) "a stray bracket"
-    _ = assertTrue (isErr (parse "[a")) "an unclosed class"
-    _ = assertTrue (isErr (parse "*")) "a repetition with nothing before it"
+  let _ = assertTrue (isErr (parse "(a")) "an unclosed group"
+      _ = assertTrue (isErr (parse "a)")) "a stray bracket"
+      _ = assertTrue (isErr (parse "[a")) "an unclosed class"
+      _ = assertTrue (isErr (parse "*")) "a repetition with nothing before it"
   in assertTrue (isErr (parse "[z-a]")) "a backwards range"
 
 -- --- Automaton ---------------------------------------------------------------------
@@ -105,9 +99,8 @@ dfaOf patterns = compile (V.map parsed (V.fromList patterns))
 @test
 aLiteralMatchesItself : () -> () ! Test
 aLiteralMatchesItself u =
-  let
-    d = dfaOf #[(0, "abc")]
-    _ = assertEq (longest d "abc") (0, 3) "the whole of it"
+  let d = dfaOf #[(0, "abc")]
+      _ = assertEq (longest d "abc") (0, 3) "the whole of it"
   in assertEq (longest d "abd") (0 - 1, 0) "and nothing else"
 
 @test
@@ -120,26 +113,23 @@ theEarlierPatternWinsATie : () -> () ! Test
 theEarlierPatternWinsATie u =
   -- A keyword beats an identifier, which is why the order is the order they
   -- were declared in.
-  let
-    d = dfaOf #[(0, "let"), (1, "[a-z]+")]
-    _ = assertEq (longest d "let") (0, 3) "the keyword"
+  let d = dfaOf #[(0, "let"), (1, "[a-z]+")]
+      _ = assertEq (longest d "let") (0, 3) "the keyword"
   in assertEq (longest d "letter") (1, 6) "but not when more follows"
 
 @test
 alternationAndRepetitionRun : () -> () ! Test
 alternationAndRepetitionRun u =
-  let
-    d = dfaOf #[(0, "(ab|cd)*")]
-    _ = assertEq (longest d "abcdab") (0, 6) "three times round"
+  let d = dfaOf #[(0, "(ab|cd)*")]
+      _ = assertEq (longest d "abcdab") (0, 6) "three times round"
   in assertEq (longest d "abx") (0, 2) "as far as it goes"
 
 @test
 classesMatchRanges : () -> () ! Test
 classesMatchRanges u =
-  let
-    d = dfaOf #[(0, "[0-9]+"), (1, "[a-zA-Z_][a-zA-Z0-9_]*")]
-    _ = assertEq (longest d "123") (0, 3) "digits"
-    _ = assertEq (longest d "x1") (1, 2) "an identifier"
+  let d = dfaOf #[(0, "[0-9]+"), (1, "[a-zA-Z_][a-zA-Z0-9_]*")]
+      _ = assertEq (longest d "123") (0, 3) "digits"
+      _ = assertEq (longest d "x1") (1, 2) "an identifier"
   in assertEq (longest d "_") (1, 1) "an underscore alone"
 
 @test
@@ -157,9 +147,8 @@ aDeadEndIsNotWalkedInto : () -> () ! Test
 aDeadEndIsNotWalkedInto u =
   -- `ab` and nothing else: after `a` the only live byte is `b`, and a machine
   -- that had kept its dead states would still have had somewhere to go on `x`.
-  let
-    d = dfaOf #[(0, "ab")]
-    _ = assertEq (longest d "ax") (0 - 1, 0) "no match, and none pending"
+  let d = dfaOf #[(0, "ab")]
+      _ = assertEq (longest d "ax") (0 - 1, 0) "no match, and none pending"
   in assertEq (next d 0 120) Nothing "the start has no move on `x` at all"
 
 @test
@@ -167,9 +156,8 @@ equivalentStatesAreMerged : () -> () ! Test
 equivalentStatesAreMerged u =
   -- Four ways to spell the same three-byte run. Told apart they would need a
   -- state per position per branch; merged they need one chain.
-  let
-    d = dfaOf #[(0, "(ab|ac|ad|ae)")]
-    _ = assertEq (longest d "ad") (0, 2) "still matches"
+  let d = dfaOf #[(0, "(ab|ac|ad|ae)")]
+      _ = assertEq (longest d "ad") (0, 2) "still matches"
   in assertTrue (dfaStates d <= 4) "and in at most four states, not seven"
 
 @test
@@ -177,33 +165,29 @@ bytesNoPatternTellsApartShareAColumn : () -> () ! Test
 bytesNoPatternTellsApartShareAColumn u =
   -- Nothing here distinguishes `b` from `c`, or any byte from any other byte
   -- outside `a`..`c`, so the table is narrower than the alphabet is wide.
-  let
-    d = dfaOf #[(0, "a[bc]")]
-    _ = assertEq (longest d "ab") (0, 2) "matches"
-    _ = assertEq (longest d "ac") (0, 2) "either way"
+  let d = dfaOf #[(0, "a[bc]")]
+      _ = assertEq (longest d "ab") (0, 2) "matches"
+      _ = assertEq (longest d "ac") (0, 2) "either way"
   in assertTrue (dfaClasses d <= 3) "three columns are enough"
 
 @test
 theClassTableCoversEveryByte : () -> () ! Test
 theClassTableCoversEveryByte u =
-  let
-    d = dfaOf #[(0, "[a-z]+")]
-    _ = assertEq (arrayLen (dfaClassOf d)) 256 "one entry per byte"
+  let d = dfaOf #[(0, "[a-z]+")]
+      _ = assertEq (arrayLen (dfaClassOf d)) 256 "one entry per byte"
   in assertEq (arrayLen (dfaTrans d)) (dfaStates d * dfaClasses d) "states by classes"
 
 @test
 aRunIsReadByTheFastLoop : () -> () ! Test
 aRunIsReadByTheFastLoop u =
   -- A self-edge: many bytes, one state, one answer.
-  let
-    d = dfaOf #[(0, "[a-z]+")]
+  let d = dfaOf #[(0, "[a-z]+")]
   in assertEq (longest d "abcdefghijklmnopqrstuvwxyz!") (0, 26) "all of the letters"
 
 @test
 aRunThatEndsTheInputStillAccepts : () -> () ! Test
 aRunThatEndsTheInputStillAccepts u =
-  let
-    d = dfaOf #[(0, "[0-9]+")]
+  let d = dfaOf #[(0, "[0-9]+")]
   in assertEq (longest d "4321") (0, 4) "the fast loop runs into the end"
 
 @test
@@ -211,10 +195,10 @@ aTableSurvivesBeingWrittenDown : () -> () ! Test
 aTableSurvivesBeingWrittenDown u =
   -- What the generator writes into its source and what it reads back are the
   -- same numbers, negatives and all.
-  let
-    _ = assertEq (V.fromArray (readInts "0,1,2")) (vec #[0, 1, 2]) "three of them"
-    _ = assertEq (V.fromArray (readInts "-1,17,-1")) (vec #[0 - 1, 17, 0 - 1]) "and the empty ones"
-    _ = assertEq (V.fromArray (readInts "")) V.empty "nothing at all"
+  let _ = assertEq (V.fromArray (readInts "0,1,2")) (vec #[0, 1, 2]) "three of them"
+      _ =
+        assertEq (V.fromArray (readInts "-1,17,-1")) (vec #[0 - 1, 17, 0 - 1]) "and the empty ones"
+      _ = assertEq (V.fromArray (readInts "")) V.empty "nothing at all"
   in assertEq (V.fromArray (readInts "42")) (vec #[42]) "one on its own"
 
 showAll : Array Int -> String
@@ -225,15 +209,14 @@ aWrittenTableWalksTheSameWay : () -> () ! Test
 aWrittenTableWalksTheSameWay u =
   -- The point of the round trip: a machine rebuilt from text answers as the
   -- machine it was written from.
-  let
-    d = dfaOf #[(0, "let"), (1, "[a-z]+")]
-    rebuilt =
-      Dfa
-        (readInts (showAll (dfaClassOf d)))
-        (readInts (showAll (dfaTrans d)))
-        (readInts (showAll (dfaAccepts d)))
-        (dfaClasses d)
-    _ = assertEq (longest rebuilt "let") (longest d "let") "the keyword"
+  let d = dfaOf #[(0, "let"), (1, "[a-z]+")]
+      rebuilt =
+        Dfa
+          (readInts (showAll (dfaClassOf d)))
+          (readInts (showAll (dfaTrans d)))
+          (readInts (showAll (dfaAccepts d)))
+          (dfaClasses d)
+      _ = assertEq (longest rebuilt "let") (longest d "let") "the keyword"
   in assertEq (longest rebuilt "letter") (longest d "letter") "and the identifier"
 
 -- --- logos's priorities, and where patterns overlap --------------------------------
@@ -246,24 +229,22 @@ priorityOf text = priority (orEmpty (parse text))
 @test
 aPatternsPriorityIsLogoss : () -> () ! Test
 aPatternsPriorityIsLogoss u =
-  let
-    _ = assertEq (priorityOf "let") 6 "three characters"
-    _ = assertEq (priorityOf "\u{221e}") 2 "one character of three bytes"
-    _ = assertEq (priorityOf "[a-z]+") 2 "a class, once at least"
-    _ = assertEq (priorityOf "[A-Z][A-Za-z0-9_']*") 2 "a class, then as many as you like"
-    _ = assertEq (priorityOf "[1-9][0-9]*|0") 2 "the least of the branches"
-    _ = assertEq (priorityOf "a?") 0 "what may be left out"
+  let _ = assertEq (priorityOf "let") 6 "three characters"
+      _ = assertEq (priorityOf "\u{221e}") 2 "one character of three bytes"
+      _ = assertEq (priorityOf "[a-z]+") 2 "a class, once at least"
+      _ = assertEq (priorityOf "[A-Z][A-Za-z0-9_']*") 2 "a class, then as many as you like"
+      _ = assertEq (priorityOf "[1-9][0-9]*|0") 2 "the least of the branches"
+      _ = assertEq (priorityOf "a?") 0 "what may be left out"
   in assertEq (priorityOf "\"([^\"]|\\\\.)*\"") 4 "a string literal: its two quotes"
 
 @test
 patternsThatMatchTheSameTextOverlap : () -> () ! Test
 patternsThatMatchTheSameTextOverlap u =
-  let
-    res = V.map parsed (V.fromList #[(0, "let"), (1, "[a-z]+"), (2, "[0-9]+")])
-    _ =
-      assertEq (overlaps res) (vec #[
-        (vec #[0, 1], vec #[108, 101, 116])
-      ]) "`let` both ways, and that text"
+  let res = V.map parsed (V.fromList #[(0, "let"), (1, "[a-z]+"), (2, "[0-9]+")])
+      _ =
+        assertEq (overlaps res) (vec #[
+          (vec #[0, 1], vec #[108, 101, 116])
+        ]) "`let` both ways, and that text"
   in assertEq (overlaps (V.map parsed (V.fromList #[
     (0, "[a-z]+"),
     (1, "[0-9]+")
@@ -283,8 +264,7 @@ byteRange lo hi = Class False (vec #[(lo, hi)])
 @test
 everyCharacterIsNineByteSequences : () -> () ! Test
 everyCharacterIsNineByteSequences u =
-  let
-    cont = byteRange 128 191
+  let cont = byteRange 128 191
   in assertEq (utf8Of (vec #[(0, 1114111)])) (Alt (vec #[
     byteRange 0 127,
     Cat (vec #[byteRange 194 223, cont]),
@@ -300,22 +280,20 @@ everyCharacterIsNineByteSequences u =
 @test
 aDotIsACharacterOverCharacters : () -> () ! Test
 aDotIsACharacterOverCharacters u =
-  let
-    d = utf8DfaOf #[(0, ".")]
-    _ = assertEq (longest d "\u{e9}") (0, 2) "both bytes of `\u{e9}`"
-    _ = assertEq (longest d "\u{221e}") (0, 3) "all three of `\u{221e}`"
-    _ = assertEq (longest d "\u{1F600}") (0, 4) "all four of an emoji"
-    _ = assertEq (longest d "\n") (0 - 1, 0) "but not a newline"
+  let d = utf8DfaOf #[(0, ".")]
+      _ = assertEq (longest d "\u{e9}") (0, 2) "both bytes of `\u{e9}`"
+      _ = assertEq (longest d "\u{221e}") (0, 3) "all three of `\u{221e}`"
+      _ = assertEq (longest d "\u{1F600}") (0, 4) "all four of an emoji"
+      _ = assertEq (longest d "\n") (0 - 1, 0) "but not a newline"
   in assertEq (longest (dfaOf #[(0, ".")]) "\u{e9}") (0, 1) "where over bytes it is one byte"
 
 @test
 aNegatedClassLeavesOutCharactersOverCharacters : () -> () ! Test
 aNegatedClassLeavesOutCharactersOverCharacters u =
-  let
-    d = utf8DfaOf #[(0, "'[^'\\\\\n]'")]
-    _ = assertEq (longest d "'\u{e9}'") (0, 4) "a character literal of two bytes"
-    _ = assertEq (longest d "'\u{1F600}'") (0, 6) "and of four"
-    _ = assertEq (longest d "'ab'") (0 - 1, 0) "but one character, not two"
+  let d = utf8DfaOf #[(0, "'[^'\\\\\n]'")]
+      _ = assertEq (longest d "'\u{e9}'") (0, 4) "a character literal of two bytes"
+      _ = assertEq (longest d "'\u{1F600}'") (0, 6) "and of four"
+      _ = assertEq (longest d "'ab'") (0 - 1, 0) "but one character, not two"
   in assertEq (longest (dfaOf #[
     (0, "'[^'\\\\\n]'")
   ]) "'\u{e9}'") (0 - 1, 0) "which over bytes is two bytes too many"
@@ -323,22 +301,21 @@ aNegatedClassLeavesOutCharactersOverCharacters u =
 @test
 aClassNamesCharactersOverCharacters : () -> () ! Test
 aClassNamesCharactersOverCharacters u =
-  let
-    d = utf8DfaOf #[(0, "[a\u{e9}\u{221e}]+")]
-    _ = assertEq (longest d "a\u{221e}\u{e9}b") (0, 6) "each named character, whole"
-    _ = assertEq (longest d "\u{e8}") (0 - 1, 0) "and nothing that merely shares a byte"
-    _ =
-      assertEq (longest (utf8DfaOf #[
-        (0, "\\xE9")
-      ]) "\u{e9}") (0, 2) "`\\xE9` is the character U+00E9"
-    _ =
-      assertEq (longest (utf8DfaOf #[
-        (0, "\u{e9}+")
-      ]) "\u{e9}\u{e9}") (0, 4) "a character repeats whole"
-    _ =
-      assertEq (longest (dfaOf #[
-        (0, "\u{e9}+")
-      ]) "\u{e9}\u{e9}") (0, 2) "where over bytes its last byte does"
+  let d = utf8DfaOf #[(0, "[a\u{e9}\u{221e}]+")]
+      _ = assertEq (longest d "a\u{221e}\u{e9}b") (0, 6) "each named character, whole"
+      _ = assertEq (longest d "\u{e8}") (0 - 1, 0) "and nothing that merely shares a byte"
+      _ =
+        assertEq (longest (utf8DfaOf #[
+          (0, "\\xE9")
+        ]) "\u{e9}") (0, 2) "`\\xE9` is the character U+00E9"
+      _ =
+        assertEq (longest (utf8DfaOf #[
+          (0, "\u{e9}+")
+        ]) "\u{e9}\u{e9}") (0, 4) "a character repeats whole"
+      _ =
+        assertEq (longest (dfaOf #[
+          (0, "\u{e9}+")
+        ]) "\u{e9}\u{e9}") (0, 2) "where over bytes its last byte does"
   in assertEq (longest (utf8DfaOf #[
     (0, "\\D")
   ]) "\u{e9}1") (0, 2) "a negated shorthand leaves out ASCII, takes characters"
@@ -346,8 +323,7 @@ aClassNamesCharactersOverCharacters u =
 @test
 anAsciiClassIsTheSameEitherWay : () -> () ! Test
 anAsciiClassIsTheSameEitherWay u =
-  let
-    _ = assertEq (parseUtf8 "[a-z]+") (parse "[a-z]+") "a class of ASCII"
+  let _ = assertEq (parseUtf8 "[a-z]+") (parse "[a-z]+") "a class of ASCII"
   in assertEq (parseUtf8 "let") (parse "let") "and text"
 
 -- --- Scan --------------------------------------------------------------------------
@@ -374,9 +350,8 @@ textOf id text = text
 @test
 aScanIsEveryTokenInOrder : () -> () ! Test
 aScanIsEveryTokenInOrder u =
-  let
-    d = dfaOf #[(0, "[0-9]+"), (1, "\\+"), (2, " +")]
-    out = scan d (arrayFromList #[2]) pairOf "1 + 23"
+  let d = dfaOf #[(0, "[0-9]+"), (1, "\\+"), (2, " +")]
+      out = scan d (arrayFromList #[2]) pairOf "1 + 23"
   in assertEq (V.map tokenOf (unwrapTokens out)) (vec #[
     (0, "1"),
     (1, "+"),
@@ -386,24 +361,21 @@ aScanIsEveryTokenInOrder u =
 @test
 whatMatchesNothingIsAnError : () -> () ! Test
 whatMatchesNothingIsAnError u =
-  let
-    d = dfaOf #[(0, "[0-9]+")]
+  let d = dfaOf #[(0, "[0-9]+")]
   in assertEq (scan d (arrayFromList Nil) idOf "1?") (Err (Unexpected 1)) "the `?`"
 
 @test
 aTokenKnowsWhereItWas : () -> () ! Test
 aTokenKnowsWhereItWas u =
-  let
-    d = dfaOf #[(0, "[0-9]+"), (1, " +")]
-    out = unwrapTokens (scan d (arrayFromList #[1]) textOf "12 345")
-    _ = assertEq (V.map start out) (vec #[0, 3]) "where each began"
+  let d = dfaOf #[(0, "[0-9]+"), (1, " +")]
+      out = unwrapTokens (scan d (arrayFromList #[1]) textOf "12 345")
+      _ = assertEq (V.map start out) (vec #[0, 3]) "where each began"
   in assertEq (V.map stop out) (vec #[2, 6]) "and where each ended"
 
 @test
 anEmptyInputIsNoTokens : () -> () ! Test
 anEmptyInputIsNoTokens u =
-  let
-    d = dfaOf #[(0, "[0-9]+")]
+  let d = dfaOf #[(0, "[0-9]+")]
   in assertEq (scan d (arrayFromList Nil) idOf "") (Ok V.empty) "nothing"
 
 @test
@@ -411,7 +383,6 @@ theTextIsTheBytesThatMatched : () -> () ! Test
 theTextIsTheBytesThatMatched u =
   -- The slice comes out of the string where it is, so a token late in a long
   -- input costs no more than an early one.
-  let
-    d = dfaOf #[(0, "[a-z]+"), (1, " +")]
-    out = unwrapTokens (scan d (arrayFromList #[1]) textOf "alpha beta gamma")
+  let d = dfaOf #[(0, "[a-z]+"), (1, " +")]
+      out = unwrapTokens (scan d (arrayFromList #[1]) textOf "alpha beta gamma")
   in assertEq (V.map token out) (vec #["alpha", "beta", "gamma"]) "each one's own bytes"
