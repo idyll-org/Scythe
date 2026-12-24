@@ -99,7 +99,9 @@ lowOf : (Int, Int) -> Int
 lowOf (lo, _) = lo
 
 gaps : List (Int, Int) -> Int -> Vector (Int, Int) -> Vector (Int, Int)
-gaps Nil at sofar = if at <= 255 then V.pushBack sofar (at, 255) else sofar
+gaps Nil at sofar
+  | at <= 255 = V.pushBack sofar (at, 255)
+  | otherwise = sofar
 gaps ((lo, hi) :: rest) at sofar =
   let
     kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
@@ -127,8 +129,9 @@ step n states lo hi =
   V.foldl (\acc s -> V.foldl (stepMove lo hi) acc (V.getOr V.empty (nfaMoves n) s)) V.empty states
 
 stepMove : Int -> Int -> Vector Int -> (Int, Int, Int) -> Vector Int
-stepMove lo hi inner (mlo, mhi, to) =
-  if mlo <= lo and hi <= mhi and not (V.elem to inner) then V.pushBack inner to else inner
+stepMove lo hi inner (mlo, mhi, to)
+  | mlo <= lo and hi <= mhi and not (V.elem to inner) = V.pushBack inner to
+  | otherwise = inner
 
 sortVec : Vector Int -> Vector Int
 sortVec v = V.fromList (sort (V.toList v))
@@ -222,8 +225,9 @@ accepting : Vector (Int, Int) -> Vector Int -> Int
 accepting ends states = V.foldl (acceptEnd states) (0 - 1) ends
 
 acceptEnd : Vector Int -> Int -> (Int, Int) -> Int
-acceptEnd states best (state, id) =
-  if V.elem state states and (best < 0 or id < best) then id else best
+acceptEnd states best (state, id)
+  | V.elem state states and (best < 0 or id < best) = id
+  | otherwise = best
 
 -- A set of states, as text, so it can be looked up.
 key : Vector Int -> String
@@ -265,7 +269,9 @@ oldNext : ODfa -> Int -> Int -> Maybe Int
 oldNext d state b = V.foldl (nextMove b) Nothing (V.getOr V.empty (dfaMoves d) state)
 
 nextMove : Int -> Maybe Int -> (Int, Int, Int) -> Maybe Int
-nextMove b found (lo, hi, to) = if lo <= b and b <= hi then Just to else found
+nextMove b found (lo, hi, to)
+  | lo <= b and b <= hi = Just to
+  | otherwise = found
 
 -- A token and where it was found, as the engine before the optimisations had it.
 @pub
@@ -306,10 +312,10 @@ oldScanning
   -> Int
   -> Vector (OldLexed a)
   -> Result OldError (Vector (OldLexed a))
-oldScanning d skip make input bytes at sofar =
-  if at >= V.len bytes
-    then Ok sofar
-    else case oldLongestFrom d bytes at of
+oldScanning d skip make input bytes at sofar
+  | at >= V.len bytes = Ok sofar
+  | otherwise =
+    case oldLongestFrom d bytes at of
       (id, upto) ->
         -- A pattern that matches nothing at all would leave the scan where it is,
         -- so it counts as no match: better an error than a loop.

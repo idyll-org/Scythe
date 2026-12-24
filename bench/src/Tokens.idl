@@ -234,26 +234,17 @@ scytheTokenSkipped id = id >= 10
 
 -- A token from its number and where it was.
 scytheTokenMake : Int -> String -> Int -> Int -> Token
-scytheTokenMake id input at upto =
-  if id == 0
-    then Token.Plus
-    else if id == 1
-      then Token.Minus
-      else if id == 2
-        then Token.Star
-        else if id == 3
-          then Token.Slash
-          else if id == 4
-            then Token.Equals
-            else if id == 5
-              then Token.LParen
-              else if id == 6
-                then Token.RParen
-                else if id == 7
-                  then Token.Let
-                  else if id == 8
-                    then (Token.Number (stringSlice input at upto))
-                    else (Token.Ident (stringSlice input at upto))
+scytheTokenMake id input at upto
+  | id == 0 = Token.Plus
+  | id == 1 = Token.Minus
+  | id == 2 = Token.Star
+  | id == 3 = Token.Slash
+  | id == 4 = Token.Equals
+  | id == 5 = Token.LParen
+  | id == 6 = Token.RParen
+  | id == 7 = Token.Let
+  | id == 8 = Token.Number (stringSlice input at upto)
+  | otherwise = Token.Ident (stringSlice input at upto)
 
 @terminating
 scytheTokenGo
@@ -264,10 +255,10 @@ scytheTokenGo
   -> Int
   -> Vector (Lexed Token)
   -> Result Error (Vector (Lexed Token))
-scytheTokenGo c l input n at sofar =
-  if at >= n
-    then scanned sofar
-    else let
+scytheTokenGo c l input n at sofar
+  | at >= n = scanned sofar
+  | otherwise =
+    let
       r = scytheTokenS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -288,10 +279,10 @@ scytheTokenFold
   -> Int
   -> b
   -> Result Error b ! e
-scytheTokenFold f c l input n at acc =
-  if at >= n
-    then scanned acc
-    else let
+scytheTokenFold f c l input n at acc
+  | at >= n = scanned acc
+  | otherwise =
+    let
       r = scytheTokenS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -303,10 +294,10 @@ scytheTokenFold f c l input n at acc =
 
 @terminating
 scytheTokenNext : String -> String -> String -> Int -> Int -> Result Error (Maybe (Lexed Token))
-scytheTokenNext c l input n at =
-  if at >= n
-    then ended ()
-    else let
+scytheTokenNext c l input n at
+  | at >= n = ended ()
+  | otherwise =
+    let
       r = scytheTokenS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -324,10 +315,10 @@ scytheTokenStream
   -> Int
   -> Int
   -> () ! Yield (Result Error (Lexed Token))
-scytheTokenStream c l input n at =
-  if at >= n
-    then ()
-    else let
+scytheTokenStream c l input n at
+  | at >= n = ()
+  | otherwise =
+    let
       r = scytheTokenS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
