@@ -111,10 +111,10 @@ foldedOf (Err _) = 0
 -- The shortest time `act` took over `reps` runs, in nanoseconds.
 @terminating
 bestOf : Int -> Int -> (() -> Int ! Eff) -> Int ! Eff
-bestOf reps best act =
-  if reps <= 0
-    then best
-    else let
+bestOf reps best act
+  | reps <= 0 = best
+  | otherwise =
+    let
       t0 = monotonic ()
       _ = act ()
       t1 = monotonic ()
@@ -123,7 +123,9 @@ bestOf reps best act =
 
 @terminating
 pad : Int -> String -> String
-pad n s = if S.byteLength s >= n then s ++ "  " else pad n (s ++ " ")
+pad n s
+  | S.byteLength s >= n = s ++ "  "
+  | otherwise = pad n (s ++ " ")
 
 report : String -> Int -> Int -> () ! Eff
 report name bytes nanos =

@@ -234,22 +234,17 @@ scytheKindSkipped id = id >= 10
 
 -- A token from its number and where it was.
 scytheKindMake : Int -> String -> Int -> Int -> Kind
-scytheKindMake id input at upto =
-  if id == 0
-    then Kind.Plus
-    else if id == 1
-      then Kind.Minus
-      else if id == 2
-        then Kind.Star
-        else if id == 3
-          then Kind.Slash
-          else if id == 4
-            then Kind.Equals
-            else if id == 5
-              then Kind.LParen
-              else if id == 6
-                then Kind.RParen
-                else if id == 7 then Kind.Let else if id == 8 then Kind.Number else Kind.Ident
+scytheKindMake id input at upto
+  | id == 0 = Kind.Plus
+  | id == 1 = Kind.Minus
+  | id == 2 = Kind.Star
+  | id == 3 = Kind.Slash
+  | id == 4 = Kind.Equals
+  | id == 5 = Kind.LParen
+  | id == 6 = Kind.RParen
+  | id == 7 = Kind.Let
+  | id == 8 = Kind.Number
+  | otherwise = Kind.Ident
 
 @terminating
 scytheKindGo
@@ -260,10 +255,10 @@ scytheKindGo
   -> Int
   -> Vector (Lexed Kind)
   -> Result Error (Vector (Lexed Kind))
-scytheKindGo c l input n at sofar =
-  if at >= n
-    then scanned sofar
-    else let
+scytheKindGo c l input n at sofar
+  | at >= n = scanned sofar
+  | otherwise =
+    let
       r = scytheKindS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -284,10 +279,10 @@ scytheKindFold
   -> Int
   -> b
   -> Result Error b ! e
-scytheKindFold f c l input n at acc =
-  if at >= n
-    then scanned acc
-    else let
+scytheKindFold f c l input n at acc
+  | at >= n = scanned acc
+  | otherwise =
+    let
       r = scytheKindS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -299,10 +294,10 @@ scytheKindFold f c l input n at acc =
 
 @terminating
 scytheKindNext : String -> String -> String -> Int -> Int -> Result Error (Maybe (Lexed Kind))
-scytheKindNext c l input n at =
-  if at >= n
-    then ended ()
-    else let
+scytheKindNext c l input n at
+  | at >= n = ended ()
+  | otherwise =
+    let
       r = scytheKindS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
@@ -320,10 +315,10 @@ scytheKindStream
   -> Int
   -> Int
   -> () ! Yield (Result Error (Lexed Kind))
-scytheKindStream c l input n at =
-  if at >= n
-    then ()
-    else let
+scytheKindStream c l input n at
+  | at >= n = ()
+  | otherwise =
+    let
       r = scytheKindS0 c l input n at 0
       id = r % 65536 - 1
       upto = r / 65536
