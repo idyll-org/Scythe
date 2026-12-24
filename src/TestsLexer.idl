@@ -60,7 +60,7 @@ plain (Ok l) = Ok (token l)
 plain (Err e) = Err (errorAt e)
 
 streamed : Lexer Token -> String -> Vector (Result Int Token)
-streamed lx input = V.map plain (Stream.toVec (lex lx input))
+streamed lx input = input |> lex lx |> Stream.toVec |> V.map plain
 
 @test
 theTokensComeAsAStreamAndThenWhereTheyStopped : () -> () ! Test
@@ -225,8 +225,8 @@ aFoldCountsWithoutKeeping u =
 aBadPatternIsSaid : () -> () ! Test
 aBadPatternIsSaid u =
   let
-    _ = assertTrue (isErr (lexer (V.singleton (regex "[a" Token.Plus)))) "an unclosed class"
-  in assertTrue (isErr (lexer (V.singleton badSkip))) "an unclosed group"
+    _ = assertTrue (regex "[a" Token.Plus |> V.singleton |> lexer |> isErr) "an unclosed class"
+  in assertTrue (badSkip |> V.singleton |> lexer |> isErr) "an unclosed group"
 
 -- `lexerUtf8` reads the patterns over characters: a character literal is one
 -- character, however many bytes it takes.

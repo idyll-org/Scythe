@@ -52,10 +52,10 @@ deriveLexer : Data -> List Decl ! Elab
 deriveLexer d =
   let
     name = E.dataName d
-    reader = readerFor (E.hasAttr "utf8" (E.dataAttrs d))
-    skips = V.fromList (skipPatterns (E.attrsNamed "skip" (E.dataAttrs d)))
-    variants = V.fromList (variantsOf reader (E.dataCtors d))
-  in if not (L.isEmpty (E.dataParams d))
+    reader = d |> E.dataAttrs |> E.hasAttr "utf8" |> readerFor
+    skips = d |> E.dataAttrs |> E.attrsNamed "skip" |> skipPatterns |> V.fromList
+    variants = d |> E.dataCtors |> variantsOf reader |> V.fromList
+  in if d |> E.dataParams |> L.isEmpty |> not
     then E.failAt name "a token type takes no parameters"
     else case (patternsWith reader variants skips, optionsOf (V.fromList (attrTrees (L.filter isOption (E.dataAttrs d))))) of
       (Err why, _) -> E.fail why

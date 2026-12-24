@@ -227,15 +227,15 @@ closureOf n (s :: rest) seen =
   in closureOf n (V.toList (V.append (V.fromList rest) unseen)) (V.append seen unseen)
 
 sortVec : Vector Int -> Vector Int
-sortVec v = V.fromList (sort (V.toList v))
+sortVec v = v |> V.toList |> sort |> V.fromList
 
 -- Every state's own closure, sorted.
 closures : Nfa -> Vector (Vector Int)
-closures n = V.map (\s -> sortVec (closure n (V.singleton s))) (V.range 0 (V.len (nfaEps n)))
+closures n = V.map (\s -> s |> V.singleton |> closure n |> sortVec) (V.range 0 (V.len (nfaEps n)))
 
 -- The closure of a set of states: the union of theirs, sorted, each once.
 closeAll : Vector (Vector Int) -> Vector Int -> Vector Int
-closeAll eclose states = uniq (sortVec (V.concatMap (\s -> V.getOr V.empty eclose s) states))
+closeAll eclose states = states |> V.concatMap (\s -> V.getOr V.empty eclose s) |> sortVec |> uniq
 
 -- A sorted vector with its repeats taken out.
 uniq : Vector Int -> Vector Int
@@ -430,11 +430,11 @@ dropEdge letterOf inner (lo, hi, to) =
 -- what the set accepts: where two tokens match the same text, the earlier
 -- one wins.
 acceptedBy : Vector (Vector Int) -> Vector Int -> Vector Int
-acceptedBy acc states = uniq (sortVec (V.concatMap (\s -> V.getOr V.empty acc s) states))
+acceptedBy acc states = states |> V.concatMap (\s -> V.getOr V.empty acc s) |> sortVec |> uniq
 
 -- A set of states, as text, so it can be looked up.
 key : Vector Int -> String
-key states = S.join "," (V.toList (V.map showInt states))
+key states = states |> V.map showInt |> V.toList |> S.join ","
 
 -- --- pruning dead ends ---------------------------------------------------------
 --
@@ -626,8 +626,10 @@ columnStep trans wide states (ids, seen, next) c =
 
 columnKey : Vector Int -> Int -> Int -> Int -> String
 columnKey trans wide states c =
-  S.join "," (V.toList (V.map (\s ->
-    showInt (V.getOr none trans (s * wide + c))) (V.range 0 states)))
+  V.range 0 states
+    |> V.map (\s -> showInt (V.getOr none trans (s * wide + c)))
+    |> V.toList
+    |> S.join ","
 
 -- --- walking it ------------------------------------------------------------------
 --

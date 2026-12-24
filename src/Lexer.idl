@@ -180,7 +180,7 @@ patternOfRule reader (Skip pattern) =
 -- text before it is bytes.
 @pub
 quoted : String -> String
-quoted s = S.concatAll (escapeAll (S.chars s))
+quoted s = s |> S.chars |> escapeAll |> S.concatAll
 
 escapeAll : List Char -> List String
 escapeAll Nil = Nil

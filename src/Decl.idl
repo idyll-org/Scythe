@@ -55,7 +55,7 @@ text : TokenTree -> String
 text (Word w) = w
 text (Punct p) = p
 text (Str s) = s
-text (Group ts) = "(" ++ S.join " " (V.toList (V.map text ts)) ++ ")"
+text (Group ts) = "(" ++ (ts |> V.map text |> V.toList |> S.join " ") ++ ")"
 
 -- `ts` cut at every `sep` mark at the top level.
 @pub
@@ -258,7 +258,7 @@ derivedTraits heading =
     (\acc i ->
       if isWord "derive" (at heading i) and isPunct "@" (at heading (i - 1))
         then case inside (at heading (i + 1)) of
-          Just inner -> V.append acc (V.map text (V.filter isTraitName inner))
+          Just inner -> inner |> V.filter isTraitName |> V.map text |> V.append acc
           Nothing -> acc
         else acc)
     V.empty
@@ -328,7 +328,7 @@ attributeInt ts name =
 
 digitsValue : String -> Int
 digitsValue w =
-  V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0 (V.fromArray (Std.Bytes.stringToBytes w))
+  w |> Std.Bytes.stringToBytes |> V.fromArray |> V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0
 
 -- The string inside `( "…" )`.
 literalIn : TokenTree -> Maybe String

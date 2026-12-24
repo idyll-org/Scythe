@@ -100,7 +100,7 @@ parsed : (Int, String) -> (Int, Re)
 parsed (id, text) = (id, orEmpty (parse text))
 
 dfaOf : List (Int, String) -> Dfa
-dfaOf patterns = compile (V.map parsed (V.fromList patterns))
+dfaOf patterns = patterns |> V.fromList |> V.map parsed |> compile
 
 @test
 aLiteralMatchesItself : () -> () ! Test
@@ -218,7 +218,7 @@ aTableSurvivesBeingWrittenDown u =
   in assertEq (V.fromArray (readInts "42")) (vec #[42]) "one on its own"
 
 showAll : Array Int -> String
-showAll a = S.join "," (V.toList (V.map showInt (V.fromArray a)))
+showAll a = a |> V.fromArray |> V.map showInt |> V.toList |> S.join ","
 
 @test
 aWrittenTableWalksTheSameWay : () -> () ! Test
@@ -229,9 +229,9 @@ aWrittenTableWalksTheSameWay u =
     d = dfaOf #[(0, "let"), (1, "[a-z]+")]
     rebuilt =
       Dfa
-        (readInts (showAll (dfaClassOf d)))
-        (readInts (showAll (dfaTrans d)))
-        (readInts (showAll (dfaAccepts d)))
+        (d |> dfaClassOf |> showAll |> readInts)
+        (d |> dfaTrans |> showAll |> readInts)
+        (d |> dfaAccepts |> showAll |> readInts)
         (dfaClasses d)
     _ = assertEq (longest rebuilt "let") (longest d "let") "the keyword"
   in assertEq (longest rebuilt "letter") (longest d "letter") "and the identifier"
@@ -239,7 +239,7 @@ aWrittenTableWalksTheSameWay u =
 -- --- logos's priorities, and where patterns overlap --------------------------------
 
 priorityOf : String -> Int
-priorityOf text = priority (orEmpty (parse text))
+priorityOf text = text |> parse |> orEmpty |> priority
 
 -- logos's `Pattern::priority`: 2 a character, 2 a class, summed along, the
 -- least of the branches, nothing for what may be left out.
@@ -273,7 +273,7 @@ patternsThatMatchTheSameTextOverlap u =
 
 utf8DfaOf : List (Int, String) -> Dfa
 utf8DfaOf patterns =
-  compile (V.map (\(id, text) -> (id, orEmpty (parseUtf8 text))) (V.fromList patterns))
+  patterns |> V.fromList |> V.map (\(id, text) -> (id, orEmpty (parseUtf8 text))) |> compile
 
 byteRange : Int -> Int -> Re
 byteRange lo hi = Class False (vec #[(lo, hi)])

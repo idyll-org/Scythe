@@ -98,7 +98,7 @@ dataDecl name pub traits variants =
   in (if pub then "@pub\n" else "@pub(pkg)\n")
     ++ "@derive(" ++ S.join ", " (V.toList derived) ++ ")\n"
     ++ "data " ++ name ++ "\n  = "
-    ++ S.join "\n  | " (V.toList (V.map variantText variants))
+    ++ (variants |> V.map variantText |> V.toList |> S.join "\n  | ")
     ++ "\n"
 
 variantText : Vector TokenTree -> String
@@ -288,7 +288,7 @@ disagreement variants skips res ids path =
         then "make it a variant marked `@skip`, declared before " ++ name first
         else "declare it first"
   in if V.len tops > 1
-    then Just ("  " ++ S.join " and " (V.toList (V.map name tops)) ++ (if V.len tops == 2
+    then Just ("  " ++ (tops |> V.map name |> V.toList |> S.join " and ") ++ (if V.len tops == 2
       then " both"
       else " all") ++ " match " ++ shown ++ " at priority " ++ showInt top ++ ", which logos refuses: give the one that should win a higher `@priority(…)`")
     else if best != first
@@ -315,7 +315,7 @@ nameOf variants skips i
 -- Bytes as a string literal, to show: printable ASCII as itself, the rest
 -- escaped.
 textOf : Vector Int -> String
-textOf path = "\"" ++ S.concatAll (V.toList (V.map shownByte path)) ++ "\""
+textOf path = "\"" ++ (path |> V.map shownByte |> V.toList |> S.concatAll) ++ "\""
 
 shownByte : Int -> String
 shownByte b
@@ -416,7 +416,7 @@ writtenWith (Options entries runtime) name skips variants d =
     "Loops : String\n",
     t,
     "Loops = ",
-    literalOf (V.toArray (loopTable d slots)),
+    slots |> loopTable d |> V.toArray |> literalOf,
     "\n\n",
     "-- ",
     sh (dfaStates d),
@@ -432,7 +432,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "Skipped id = id >= ",
       sh count,
-      S.concatAll (V.toList (V.map (\i -> " or id == " ++ showInt i) dropped)),
+      dropped |> V.map (\i -> " or id == " ++ showInt i) |> V.toList |> S.concatAll,
       "\n\n",
       "-- A token from its number and where it was.\n",
       t,
@@ -823,7 +823,7 @@ armTo : String -> Int -> Int -> Array Int -> Int -> String
 armTo t s wide trans to =
   let
     cs = V.filter (\c -> arrayGetOr (0 - 1) trans (s * wide + c) == to) (V.range 0 wide)
-    test = S.join " or " (V.toList (V.map (\c -> "k == " ++ showInt c) cs))
+    test = cs |> V.map (\c -> "k == " ++ showInt c) |> V.toList |> S.join " or "
   in "if " ++ test ++ " then " ++ t ++ "S" ++ showInt to ++ " c l input n (i + 1) here"
 
 -- `if id == 0 then Type.Plus else …`, and a token that takes the text is given
@@ -858,7 +858,7 @@ build name v =
 -- themselves, the rest as `\xNN` (always two digits, so the next character is
 -- never read as a third).
 literalOf : Array Int -> String
-literalOf a = "\"" ++ S.concatAll (V.toList (V.map literalByte (V.fromArray a))) ++ "\""
+literalOf a = "\"" ++ (a |> V.fromArray |> V.map literalByte |> V.toList |> S.concatAll) ++ "\""
 
 literalByte : Int -> String
 literalByte b

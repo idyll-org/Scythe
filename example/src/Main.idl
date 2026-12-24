@@ -32,7 +32,7 @@ plain (Ok l) = Ok (token l)
 plain (Err e) = Err (errorAt e)
 
 streamed : String -> Vector (Result Int Token)
-streamed input = V.map plain (Stream.toVec (lexToken input))
+streamed input = input |> lexToken |> Stream.toVec |> V.map plain
 
 vec : {a : Type} -> List a -> Vector a
 vec xs = V.fromList xs
