@@ -100,33 +100,27 @@ isWordByte b = isWordStart b or (b >= 48 and b <= 57) or b == 39
 -- Trees up to a `)` or the end: answers them and where they stopped.
 @terminating
 trees : String -> Int -> Int -> Vector TokenTree -> Result String (Vector TokenTree, Int)
-trees s n at sofar =
-  let
+trees s n at sofar
+  | at >= n or b == 41 = Ok (sofar, at)
+  | b == 32 or b == 9 or b == 10 or b == 13 = trees s n (at + 1) sofar
+  | b == 45 and byteOf s (at + 1) == 45 = trees s n (lineEnd s n at) sofar
+  | b == 40 =
+    case trees s n (at + 1) V.empty of
+      Err e -> Err e
+      Ok (inner, close) ->
+        if byteOf s close == 41
+          then trees s n (close + 1) (V.pushBack sofar (Group inner))
+          else Err "a `(` with no `)` after it"
+  | b == 34 =
+    case stringLit s n (at + 1) V.empty of
+      Err e -> Err e
+      Ok (bytes, after) -> trees s n after (V.pushBack sofar (Str (bytesText bytes)))
+  | isWordStart b or isDigit b =
+    let e = wordEnd s n at in trees s n e (V.pushBack sofar (Word (stringSlice s at e)))
+  | otherwise =
+    let e = at + charWidth b in trees s n e (V.pushBack sofar (Punct (stringSlice s at e)))
+  where
     b = byteOf s at
-  in if at >= n or b == 41
-    then Ok (sofar, at)
-    else if b == 32 or b == 9 or b == 10 or b == 13
-      then trees s n (at + 1) sofar
-      else if b == 45 and byteOf s (at + 1) == 45
-        then trees s n (lineEnd s n at) sofar
-        else if b == 40
-          then case trees s n (at + 1) V.empty of
-            Err e -> Err e
-            Ok (inner, close) ->
-              if byteOf s close == 41
-                then trees s n (close + 1) (V.pushBack sofar (Group inner))
-                else Err "a `(` with no `)` after it"
-          else if b == 34
-            then case stringLit s n (at + 1) V.empty of
-              Err e -> Err e
-              Ok (bytes, after) -> trees s n after (V.pushBack sofar (Str (bytesText bytes)))
-            else if isWordStart b or isDigit b
-              then let
-                e = wordEnd s n at
-              in trees s n e (V.pushBack sofar (Word (stringSlice s at e)))
-              else let
-                e = at + charWidth b
-              in trees s n e (V.pushBack sofar (Punct (stringSlice s at e)))
 
 charWidth : Int -> Int
 charWidth b
@@ -157,30 +151,28 @@ bytesToStringV v = Std.Bytes.bytesToString (V.toArray v)
 -- and where the literal ended.
 @terminating
 stringLit : String -> Int -> Int -> Vector Int -> Result String (Vector Int, Int)
-stringLit s n at sofar =
-  let
+stringLit s n at sofar
+  | at >= n = Err "a string with no `\"` at its end"
+  | b == 34 = Ok (sofar, at + 1)
+  | b != 92 = stringLit s n (at + 1) (V.pushBack sofar b)
+  | otherwise =
+    let
+      e = byteOf s (at + 1)
+    in if e == 117 and byteOf s (at + 2) == 123
+      then case hexRun s (at + 3) 0 0 of
+        (code, close) ->
+          if byteOf s close == 125
+            then stringLit s n (close + 1) (V.append sofar (utf8 code))
+            else Err "`\\u{` with no `}` after it"
+      else if e == 120
+        then case hexRun2 s (at + 2) of
+          Just code -> stringLit s n (at + 4) (V.append sofar (utf8 code))
+          Nothing -> Err "`\\x` takes two hex digits"
+        else if e == 0 - 1
+          then Err "a `\\` at the end of a string"
+          else stringLit s n (at + 2) (V.pushBack sofar (simpleEscape e))
+  where
     b = byteOf s at
-  in if at >= n
-    then Err "a string with no `\"` at its end"
-    else if b == 34
-      then Ok (sofar, at + 1)
-      else if b != 92
-        then stringLit s n (at + 1) (V.pushBack sofar b)
-        else let
-          e = byteOf s (at + 1)
-        in if e == 117 and byteOf s (at + 2) == 123
-          then case hexRun s (at + 3) 0 0 of
-            (code, close) ->
-              if byteOf s close == 125
-                then stringLit s n (close + 1) (V.append sofar (utf8 code))
-                else Err "`\\u{` with no `}` after it"
-          else if e == 120
-            then case hexRun2 s (at + 2) of
-              Just code -> stringLit s n (at + 4) (V.append sofar (utf8 code))
-              Nothing -> Err "`\\x` takes two hex digits"
-            else if e == 0 - 1
-              then Err "a `\\` at the end of a string"
-              else stringLit s n (at + 2) (V.pushBack sofar (simpleEscape e))
 
 simpleEscape : Int -> Int
 simpleEscape e
