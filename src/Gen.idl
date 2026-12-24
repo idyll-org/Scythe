@@ -152,18 +152,18 @@ collect
   -> Int
   -> Vector (Int, Re)
   -> Result String (Vector (Int, Re))
-collect reader variants at sofar =
-  let
+collect reader variants at sofar
+  | at >= V.len variants = Ok sofar
+  | isVirtual v =
+    case virtualOf v of
+      Err why -> Err why
+      Ok _ -> collect reader variants (at + 1) sofar
+  | otherwise =
+    case patternOfWith reader v of
+      Err why -> Err why
+      Ok re -> collect reader variants (at + 1) (V.pushBack sofar (at, re))
+  where
     v = V.getOr V.empty variants at
-  in if at >= V.len variants
-    then Ok sofar
-    else if isVirtual v
-      then case virtualOf v of
-        Err why -> Err why
-        Ok _ -> collect reader variants (at + 1) sofar
-      else case patternOfWith reader v of
-        Err why -> Err why
-        Ok re -> collect reader variants (at + 1) (V.pushBack sofar (at, re))
 
 -- A `@virtual` variant as it should be: with no pattern.
 @pub
@@ -205,19 +205,20 @@ patternOf v = patternOfWith parse v
 -- The same, read with `reader`.
 @pub
 patternOfWith : (String -> Result String Re) -> Vector TokenTree -> Result String Re
-patternOfWith reader v =
-  let
-    literal = attributeArgs v "token"
-    pattern = attributeArgs v "regex"
-  in if not (V.isEmpty literal)
-    then case reader (quoted (V.getOr "" literal 0)) of
+patternOfWith reader v
+  | not (V.isEmpty literal) =
+    case reader (quoted (V.getOr "" literal 0)) of
       Err why -> Err ("a `@token` that cannot be matched: " ++ why)
       Ok re -> Ok re
-    else if not (V.isEmpty pattern)
-      then case reader (V.getOr "" pattern 0) of
-        Err why -> Err ("a `@regex` that is not a pattern: " ++ why)
-        Ok re -> Ok re
-      else Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`, or mark it `@virtual` if the lexer never makes it")
+  | not (V.isEmpty pattern) =
+    case reader (V.getOr "" pattern 0) of
+      Err why -> Err ("a `@regex` that is not a pattern: " ++ why)
+      Ok re -> Ok re
+  | otherwise =
+    Err ("`" ++ ctorOf v ++ "` says nothing about what it matches: give it a `@token` or a `@regex`, or mark it `@virtual` if the lexer never makes it")
+  where
+    literal = attributeArgs v "token"
+    pattern = attributeArgs v "regex"
 
 -- --- `@strict`: where logos would choose otherwise -------------------------------
 --
@@ -350,20 +351,20 @@ entryNames = V.fromList #["lex", "lexAll", "fold", "next", "reach", "nextBefore"
 -- it likes, and `@runtime("…")` -- or what is wrong with them.
 @pub
 optionsOf : Vector TokenTree -> Result String Options
-optionsOf heading =
-  let
+optionsOf heading
+  | not (V.isEmpty unknown) =
+    Err ("`@entry(\"" ++ V.getOr "" unknown 0 ++ "\")` is no entry point; there are " ++ S.join ", " (V.toList entryNames))
+  | V.len runtimes > 1 = Err "one `@runtime(\"…\")` at most"
+  | V.any (\r -> r == "") runtimes =
+    Err "`@runtime(\"…\")` names a module, as `@runtime(\"My.Scan\")`"
+  | otherwise =
+    Ok (Options (if V.isEmpty entries
+      then entryNames
+      else entries) (V.getOr "Scythe.Scan" runtimes 0))
+  where
     entries = attributeArgs heading "entry"
     runtimes = attributeArgs heading "runtime"
     unknown = V.filter (\e -> not (among e entryNames)) entries
-  in if not (V.isEmpty unknown)
-    then Err ("`@entry(\"" ++ V.getOr "" unknown 0 ++ "\")` is no entry point; there are " ++ S.join ", " (V.toList entryNames))
-    else if V.len runtimes > 1
-      then Err "one `@runtime(\"…\")` at most"
-      else if V.any (\r -> r == "") runtimes
-        then Err "`@runtime(\"…\")` names a module, as `@runtime(\"My.Scan\")`"
-        else Ok (Options (if V.isEmpty entries
-          then entryNames
-          else entries) (V.getOr "Scythe.Scan" runtimes 0))
 
 -- `text`, if it is wanted.
 only : Bool -> String -> String

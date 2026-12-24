@@ -110,39 +110,31 @@ repeated u bytes at =
 
 @terminating
 suffixes : Vector Int -> Int -> Re -> (Re, Int)
-suffixes bytes at re =
-  let
+suffixes bytes at re
+  | b == 42 = suffixes bytes (at + 1) (Star re)
+  -- `r+` is `r r*` and `r?` is `r` or nothing: both are written out here, so
+  -- that what comes after has three shapes to think about rather than five.
+  | b == 43 = suffixes bytes (at + 1) (Cat (V.fromList #[re, Star re]))
+  | b == 63 = suffixes bytes (at + 1) (Alt (V.fromList #[re, Empty]))
+  | otherwise = (re, at)
+  where
     b = byteAt bytes at
-  in if b == 42
-    then suffixes bytes (at + 1) (Star re)
-    -- `r+` is `r r*` and `r?` is `r` or nothing: both are written out here, so
-    -- that what comes after has three shapes to think about rather than five.
-    else if b == 43
-      then suffixes bytes (at + 1) (Cat (V.fromList #[re, Star re]))
-      else if b == 63 then suffixes bytes (at + 1) (Alt (V.fromList #[re, Empty])) else (re, at)
 
 @terminating
 atom : Bool -> Vector Int -> Int -> Result String (Re, Int)
-atom u bytes at =
-  let
+atom u bytes at
+  | b == 0 - 1 = Err "a pattern that stops in the middle"
+  | b == 40 = group u bytes (at + 1)
+  | b == 91 = charClass u bytes (at + 1)
+  | b == 46 = Ok (classOf u True (V.singleton (10, 10)), at + 1)
+  | b == 92 = escape u bytes (at + 1)
+  | b == 42 or b == 43 or b == 63 = Err "a repetition with nothing before it"
+  -- Over characters, a character of several bytes is one atom, so
+  -- that `é+` repeats all of it.
+  | u and b >= 192 = Ok (Cat (V.map Lit (V.slice bytes at (at + width b))), at + width b)
+  | otherwise = Ok (Lit b, at + 1)
+  where
     b = byteAt bytes at
-  in if b == 0 - 1
-    then Err "a pattern that stops in the middle"
-    else if b == 40
-      then group u bytes (at + 1)
-      else if b == 91
-        then charClass u bytes (at + 1)
-        else if b == 46
-          then Ok (classOf u True (V.singleton (10, 10)), at + 1)
-          else if b == 92
-            then escape u bytes (at + 1)
-            else if b == 42 or b == 43 or b == 63
-              then Err "a repetition with nothing before it"
-              -- Over characters, a character of several bytes is one atom, so
-              -- that `é+` repeats all of it.
-              else if u and b >= 192
-                then Ok (Cat (V.map Lit (V.slice bytes at (at + width b))), at + width b)
-                else Ok (Lit b, at + 1)
 
 @terminating
 group : Bool -> Vector Int -> Int -> Result String (Re, Int)
@@ -172,41 +164,39 @@ classItems
   -> Int
   -> Vector (Int, Int)
   -> Result String (Vector (Int, Int), Int)
-classItems u bytes at sofar =
-  let
+classItems u bytes at sofar
+  | b == 0 - 1 = Err "a `[` with no `]` after it"
+  | b == 93 = Ok (sofar, at + 1)
+  | otherwise =
+    case classByte u bytes at of
+      Err e -> Err e
+      Ok (lo, next) ->
+        -- `a-z`, but a `-` before the `]` is just a hyphen.
+        if byteAt bytes next == 45 and byteAt bytes (next + 1) != 93 and byteAt bytes (next + 1) != 0 - 1
+          then case classByte u bytes (next + 1) of
+            Err e -> Err e
+            Ok (hi, after) ->
+              if hi < lo
+                then Err "a range that runs backwards"
+                else classItems u bytes after (V.pushBack sofar (lo, hi))
+          else classItems u bytes next (V.pushBack sofar (lo, lo))
+  where
     b = byteAt bytes at
-  in if b == 0 - 1
-    then Err "a `[` with no `]` after it"
-    else if b == 93
-      then Ok (sofar, at + 1)
-      else case classByte u bytes at of
-        Err e -> Err e
-        Ok (lo, next) ->
-          -- `a-z`, but a `-` before the `]` is just a hyphen.
-          if byteAt bytes next == 45 and byteAt bytes (next + 1) != 93 and byteAt bytes (next + 1) != 0 - 1
-            then case classByte u bytes (next + 1) of
-              Err e -> Err e
-              Ok (hi, after) ->
-                if hi < lo
-                  then Err "a range that runs backwards"
-                  else classItems u bytes after (V.pushBack sofar (lo, hi))
-            else classItems u bytes next (V.pushBack sofar (lo, lo))
 
 -- One byte inside a class, which may be escaped -- or, over characters, one
 -- character, by its code point.
 classByte : Bool -> Vector Int -> Int -> Result String (Int, Int)
-classByte u bytes at =
-  let
+classByte u bytes at
+  | u and b >= 192 = Ok (decoded bytes at, at + width b)
+  | b != 92 = Ok (b, at + 1)
+  | otherwise =
+    let
+      e = byteAt bytes (at + 1)
+    in if e == 0 - 1
+      then Err "a `\\` at the end of a pattern"
+      else if e == 120 then hexByte bytes (at + 2) else Ok (unescape e, at + 2)
+  where
     b = byteAt bytes at
-  in if u and b >= 192
-    then Ok (decoded bytes at, at + width b)
-    else if b != 92
-      then Ok (b, at + 1)
-      else let
-        e = byteAt bytes (at + 1)
-      in if e == 0 - 1
-        then Err "a `\\` at the end of a pattern"
-        else if e == 120 then hexByte bytes (at + 2) else Ok (unescape e, at + 2)
 
 -- `\x41`: the byte of two hex digits, which is how a pattern names a byte a
 -- string cannot hold on its own -- one of UTF-8's, above 127.
@@ -224,30 +214,22 @@ hexDigit b
   | otherwise = Nothing
 
 escape : Bool -> Vector Int -> Int -> Result String (Re, Int)
-escape u bytes at =
-  let
+escape u bytes at
+  | b == 0 - 1 = Err "a `\\` at the end of a pattern"
+  -- The classes that have a letter of their own.
+  | b == 100 = Ok (Class False digits, at + 1)
+  | b == 68 = Ok (classOf u True digits, at + 1)
+  | b == 119 = Ok (Class False wordBytes, at + 1)
+  | b == 87 = Ok (classOf u True wordBytes, at + 1)
+  | b == 115 = Ok (Class False spaces, at + 1)
+  | b == 83 = Ok (classOf u True spaces, at + 1)
+  | b == 120 =
+    case hexByte bytes (at + 1) of
+      Ok (x, next) -> Ok (if u then classOf u False (V.singleton (x, x)) else Lit x, next)
+      Err e -> Err e
+  | otherwise = Ok (Lit (unescape b), at + 1)
+  where
     b = byteAt bytes at
-  in if b == 0 - 1
-    then Err "a `\\` at the end of a pattern"
-    -- The classes that have a letter of their own.
-    else if b == 100
-      then Ok (Class False digits, at + 1)
-      else if b == 68
-        then Ok (classOf u True digits, at + 1)
-        else if b == 119
-          then Ok (Class False wordBytes, at + 1)
-          else if b == 87
-            then Ok (classOf u True wordBytes, at + 1)
-            else if b == 115
-              then Ok (Class False spaces, at + 1)
-              else if b == 83
-                then Ok (classOf u True spaces, at + 1)
-                else if b == 120
-                  then case hexByte bytes (at + 1) of
-                    Ok (x, next) ->
-                      Ok (if u then classOf u False (V.singleton (x, x)) else Lit x, next)
-                    Err e -> Err e
-                  else Ok (Lit (unescape b), at + 1)
 
 unescape : Int -> Int
 unescape b
@@ -361,16 +343,15 @@ sequencesOf lo hi
 -- `hi` end at all ones, or the range is cut there.
 @terminating
 cutAt : Int -> Int -> Int -> Vector (Vector (Int, Int))
-cutAt lo hi i =
-  let
+cutAt lo hi i
+  | i > 3 = V.singleton (V.zip (encoded lo) (encoded hi))
+  | lo / p != hi / p and lo % p != 0 =
+    V.append (sequencesOf lo (lo - lo % p + p - 1)) (sequencesOf (lo - lo % p + p) hi)
+  | lo / p != hi / p and hi % p != p - 1 =
+    V.append (sequencesOf lo (hi - hi % p - 1)) (sequencesOf (hi - hi % p) hi)
+  | otherwise = cutAt lo hi (i + 1)
+  where
     p = pow64 i
-  in if i > 3
-    then V.singleton (V.zip (encoded lo) (encoded hi))
-    else if lo / p != hi / p and lo % p != 0
-      then V.append (sequencesOf lo (lo - lo % p + p - 1)) (sequencesOf (lo - lo % p + p) hi)
-      else if lo / p != hi / p and hi % p != p - 1
-        then V.append (sequencesOf lo (hi - hi % p - 1)) (sequencesOf (hi - hi % p) hi)
-        else cutAt lo hi (i + 1)
 
 @terminating
 pow64 : Int -> Int
