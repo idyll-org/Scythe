@@ -1,13 +1,15 @@
 -- Scythe: a lexer written for you, from the tokens you declare. A port of
 -- Rust's `logos` crate.
 --
--- Two ways in, which lex identically (see the README):
+-- Three ways in, which lex identically (see the README):
 --
---   * the generator: a declaration with `@token` / `@regex` / `@skip` on a
---     `data` type, in a file, written out as an Idyll module by
---     `scripts/generate.sh` (or `generate`): `lexToken`, `lexTokenAll`,
---     `foldToken`, `nextToken`, `reachToken`, `nextTokenBefore`,
---     `reachTokenBefore` for a type `Token`;
+--   * the derive, `use Scythe (Lexer)`: `@derive(Lexer)` on a `data` type
+--     with `@token` / `@regex` / `@skip` on its constructors writes the lexer
+--     beside it while the package is compiled;
+--   * the generator: the same declaration in a file, written out as an Idyll
+--     module by `scripts/generate.sh` (or `generate`): `lexToken`,
+--     `lexTokenAll`, `foldToken`, `nextToken`, `reachToken`,
+--     `nextTokenBefore`, `reachTokenBefore` for a type `Token`;
 --   * the run-time lexer: the same declaration as a vector of `Rule`s
 --     (`literal`, `regex`, `regexText`, `skip`, `skipping`), built by `lexer`
 --     and walked by `lex`, `lexAll`, `fold`, `nextAt`, `reach`, `nextBefore`,
@@ -25,3 +27,5 @@ use Scythe.Lexer (Rule, Make, Lexer, lexer, lexerUtf8, lexerDfa, literal, litera
 use Scythe.Decl (TokenTree, Declaration, tokenize, readDeclaration, declaration)
 @pub
 use Scythe.Gen (generate, written)
+@pub
+use Scythe.Derive (Lexer)
