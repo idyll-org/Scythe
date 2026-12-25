@@ -42,6 +42,6 @@ jobs:
         run: idyll test --release
 
       - name: Example (Glade)
-        run: cd example && idyll test
+        run: cd Example && idyll test
       - name: Example (Silo)
-        run: cd example && idyll test --release
+        run: cd Example && idyll test --release

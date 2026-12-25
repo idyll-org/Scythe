@@ -89,7 +89,7 @@ out as code or walked as tables:
   check in: the derive's work moved to a step before the build, for a grammar
   kept outside the program, or a program of your own (a compiler framework
   writing its own front end, say) that calls `generate` and puts the text where
-  it likes. `bench/` uses it.
+  it likes. `Bench/` uses it.
 - **The run-time lexer** (`Scythe.Lexer`) takes the declaration as a vector of
   rules — `literal` for `@token`, `regex` for `@regex`, `regexText` and
   `literalText` for a variant with a `String` field, `skip` for a variant's
@@ -229,9 +229,9 @@ needs only the pieces the entry points written call:
 | `lex`                  | `Lexed`, `Error`, `yieldFound`, `yieldStuck`                    |
 | `reach`, `reachBefore` | nothing                                                         |
 
-[`example/src/Runtime.idl`](example/src/Runtime.idl) is all of them, copied
+[`Example/src/Runtime.idl`](Example/src/Runtime.idl) is all of them, copied
 from `Scythe.Scan` and needing nothing but Std: copy it, and its licence
-notice with it. [`example/src/Vendored.idl`](example/src/Vendored.idl) is a
+notice with it. [`Example/src/Vendored.idl`](Example/src/Vendored.idl) is a
 lexer over it.
 
 ## The declaration
@@ -349,7 +349,7 @@ Everything written has its signature, tables included.
 
 ## How fast
 
-`bench/` lexes 48 KB of calculator source (10,270 tokens) with this library
+`Bench/` lexes 48 KB of calculator source (10,270 tokens) with this library
 and with the Rust crate, the same way both times — best of several runs, since
 the work is deterministic and the spread is the machine's doing. On one cloud
 machine, Idyll with `idyll run --release` (Silo) and Rust with `--release`:
@@ -374,11 +374,11 @@ the constructor, into your function.
 
 ## Example
 
-`example/` is a calculator's lexer, with comments and floats, written by
-`@derive(Lexer)` in `example/src/Tokens.idl`. `idyll run` in that directory
+`Example/` is a calculator's lexer, with comments and floats, written by
+`@derive(Lexer)` in `Example/src/Tokens.idl`. `idyll run` in that directory
 prints its tokens; `idyll test` checks it.
 
-`bench/` is the same grammar written four times — twice through the generator
+`Bench/` is the same grammar written four times — twice through the generator
 (with and without text), once as the engine as it was, and once in Rust for
 logos — over one corpus, plus the run-time lexer. `./bench/run.sh` runs the
 lot and prints the table above.

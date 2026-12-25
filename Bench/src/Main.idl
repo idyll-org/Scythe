@@ -10,13 +10,13 @@
 --     carry no text;
 --   * **fold** and **fold, kinds only** -- the same two, but counting the
 --     tokens as they come with `foldToken` / `foldKind` rather than collecting
---     them. That is what `bench/rust` does with logos's iterator, so these are
+--     them. That is what `Bench/rust` does with logos's iterator, so these are
 --     the rows to read its numbers against;
 --   * **run-time lexer** -- the same grammar as data, built when the program
 --     starts (`Scythe.Lexer`) and walking the tables, collecting.
 --
 -- The grammar is written out four times over, and it is the same grammar each
--- time: `bench/rust/src/main.rs` writes it a fifth time, for logos.
+-- time: `Bench/rust/src/main.rs` writes it a fifth time, for logos.
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -93,7 +93,7 @@ kinds =
 -- Best of a few runs over the same bytes, reported as bytes a second. The best
 -- rather than the mean because the work is deterministic: every run does
 -- exactly the same thing, so the spread is the machine's doing and the fastest
--- run is the one it interfered with least. `bench/rust` measures the same way
+-- run is the one it interfered with least. `Bench/rust` measures the same way
 -- over the same file, which is what makes the two columns comparable.
 --
 -- `Std.Bench` would be the idiomatic thing to reach for and is not used here:
@@ -151,7 +151,7 @@ main u =
   let text = corpus ()
       bytes = S.byteLength text
   in if bytes == 0
-    then putStrLn "corpus.calc is not where this expects it: run `idyll run --release` from `bench/`."
+    then putStrLn "corpus.calc is not where this expects it: run `idyll run --release` from `Bench/`."
     else case lexer kinds of
       Err why -> putStrLn why
       Ok runtime ->

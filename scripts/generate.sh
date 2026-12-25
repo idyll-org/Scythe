@@ -20,5 +20,5 @@ case "$1" in /*) from="$1" ;; *) from="$PWD/$1" ;; esac
 case "$2" in /*) to="$2" ;; *) to="$PWD/$2" ;; esac
 
 idyll="${IDYLL:-idyll}"
-(cd "$root/scripts/generate" && "$idyll" run -- "$from" "$to")
+(cd "$root/scripts/Generate" && "$idyll" run -- "$from" "$to")
 "$idyll" fmt "$to" >/dev/null 2>&1 || true
