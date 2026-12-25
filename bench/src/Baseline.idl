@@ -131,7 +131,7 @@ stepMove lo hi inner (mlo, mhi, to)
   | otherwise = inner
 
 sortVec : Vector Int -> Vector Int
-sortVec v = V.fromList (sort (V.toList v))
+sortVec v = v |> V.toList |> sort |> V.fromList
 
 -- Every byte where a range begins or ends: the alphabet, in as few pieces as
 -- the patterns can tell apart.
@@ -223,7 +223,7 @@ acceptEnd states best (state, id)
 
 -- A set of states, as text, so it can be looked up.
 key : Vector Int -> String
-key states = S.join "," (V.toList (V.map showInt states))
+key states = states |> V.map showInt |> V.toList |> S.join ","
 
 -- --- walking it ---------------------------------------------------------------
 
