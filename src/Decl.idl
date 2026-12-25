@@ -55,7 +55,7 @@ text : TokenTree -> String
 text (Word w) = w
 text (Punct p) = p
 text (Str s) = s
-text (Group ts) = "(" ++ S.join " " (V.toList (V.map text ts)) ++ ")"
+text (Group ts) = "(" ++ (ts |> V.map text |> V.toList |> S.join " ") ++ ")"
 
 -- `ts` cut at every `sep` mark at the top level.
 @pub
@@ -156,8 +156,7 @@ stringLit s n at sofar
   | b == 34 = Ok (sofar, at + 1)
   | b != 92 = stringLit s n (at + 1) (V.pushBack sofar b)
   | otherwise =
-    let
-      e = byteOf s (at + 1)
+    let e = byteOf s (at + 1)
     in if e == 117 and byteOf s (at + 2) == 123
       then case hexRun s (at + 3) 0 0 of
         (code, close) ->
@@ -192,15 +191,13 @@ hexValue b
 @terminating
 hexRun : String -> Int -> Int -> Int -> (Int, Int)
 hexRun s at code count =
-  let
-    v = hexValue (byteOf s at)
+  let v = hexValue (byteOf s at)
   in if v < 0 or count >= 8 then (code, at) else hexRun s (at + 1) (code * 16 + v) (count + 1)
 
 hexRun2 : String -> Int -> Maybe Int
 hexRun2 s at =
-  let
-    hi = hexValue (byteOf s at)
-    lo = hexValue (byteOf s (at + 1))
+  let hi = hexValue (byteOf s at)
+      lo = hexValue (byteOf s (at + 1))
   in if hi < 0 or lo < 0 then Nothing else Just (hi * 16 + lo)
 
 -- A code point's UTF-8 bytes.
@@ -231,8 +228,7 @@ declaration ts =
       case word nameTok of
         Nothing -> Err "a `data` declaration with no name"
         Just name ->
-          let
-            body = V.dropWhile (\t -> not (isPunct "=" t)) (V.fromList rest)
+          let body = V.dropWhile (\t -> not (isPunct "=" t)) (V.fromList rest)
           in if V.isEmpty body
             then Err "a `data` declaration with no variants"
             else Ok (name, skipsOf ts, splitOn "|" (V.drop body 1))
@@ -247,8 +243,7 @@ readDeclaration source =
       case declaration ts of
         Err e -> Err e
         Ok (name, skips, variants) ->
-          let
-            heading = V.takeWhile (\t -> not (isWord "data" t)) ts
+          let heading = V.takeWhile (\t -> not (isWord "data" t)) ts
           in Ok (Declaration name (V.any (isWord "pub") heading) (derivedTraits heading) skips variants)
 
 -- The traits in `@derive(…)` other than `Lexer`.
@@ -258,7 +253,7 @@ derivedTraits heading =
     (\acc i ->
       if isWord "derive" (at heading i) and isPunct "@" (at heading (i - 1))
         then case inside (at heading (i + 1)) of
-          Just inner -> V.append acc (V.map text (V.filter isTraitName inner))
+          Just inner -> inner |> V.filter isTraitName |> V.map text |> V.append acc
           Nothing -> acc
         else acc)
     V.empty
@@ -272,8 +267,7 @@ isTraitName _ = False
 @pub
 typeMarked : Vector TokenTree -> String -> Bool
 typeMarked ts name =
-  let
-    heading = V.takeWhile (\t -> not (isWord "data" t)) ts
+  let heading = V.takeWhile (\t -> not (isWord "data" t)) ts
   in V.any (\i ->
     isWord name (at heading i) and isPunct "@" (at heading (i - 1))) (V.range 1 (V.len heading))
 
@@ -328,7 +322,7 @@ attributeInt ts name =
 
 digitsValue : String -> Int
 digitsValue w =
-  V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0 (V.fromArray (Std.Bytes.stringToBytes w))
+  w |> Std.Bytes.stringToBytes |> V.fromArray |> V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0
 
 -- The string inside `( "…" )`.
 literalIn : TokenTree -> Maybe String
@@ -378,8 +372,7 @@ isGroup _ = False
 @pub
 ctorOf : Vector TokenTree -> String
 ctorOf v =
-  let
-    names = attributeNames v
+  let names = attributeNames v
   in case V.find (isCtorStart names) v of
     Just t -> text t
     Nothing -> "?"

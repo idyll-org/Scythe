@@ -33,47 +33,43 @@ scytheTokenLoops =
 @terminating
 scytheTokenS0 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS0 c l input n i best =
-  let
-    here = if best % 65536 == 0 then i * 65536 else best
+  let here = if best % 65536 == 0 then i * 65536 else best
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 1 or k == 2
-      then scytheTokenS1 c l input n (i + 1) here
-      else if k == 3
-        then scytheTokenS2 c l input n (i + 1) here
-        else if k == 4
-          then scytheTokenS3 c l input n (i + 1) here
-          else if k == 5
-            then scytheTokenS4 c l input n (i + 1) here
-            else if k == 6
-              then scytheTokenS5 c l input n (i + 1) here
-              else if k == 7
-                then scytheTokenS6 c l input n (i + 1) here
-                else if k == 9
-                  then scytheTokenS7 c l input n (i + 1) here
-                  else if k == 10
-                    then scytheTokenS8 c l input n (i + 1) here
-                    else if k == 11
-                      then scytheTokenS9 c l input n (i + 1) here
-                      else if k == 12 or k == 13 or k == 15
-                        then scytheTokenS10 c l input n (i + 1) here
-                        else if k == 14 then scytheTokenS11 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 1 or k == 2
+           then scytheTokenS1 c l input n (i + 1) here
+           else if k == 3
+             then scytheTokenS2 c l input n (i + 1) here
+             else if k == 4
+               then scytheTokenS3 c l input n (i + 1) here
+               else if k == 5
+                 then scytheTokenS4 c l input n (i + 1) here
+                 else if k == 6
+                   then scytheTokenS5 c l input n (i + 1) here
+                   else if k == 7
+                     then scytheTokenS6 c l input n (i + 1) here
+                     else if k == 9
+                       then scytheTokenS7 c l input n (i + 1) here
+                       else if k == 10
+                         then scytheTokenS8 c l input n (i + 1) here
+                         else if k == 11
+                           then scytheTokenS9 c l input n (i + 1) here
+                           else if k == 12 or k == 13 or k == 15
+                             then scytheTokenS10 c l input n (i + 1) here
+                             else if k == 14 then scytheTokenS11 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS1 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS1 c l input n i best =
-  let
-    here = i * 65536 + 11
+  let here = i * 65536 + 11
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-    in if bitAnd (stringByteAt l (0 + b)) 1 != 0
-      then scytheTokenS1 c l input n (i + 1) here
-      else here
+    else let b = stringByteAt input i
+         in if bitAnd (stringByteAt l (0 + b)) 1 != 0
+           then scytheTokenS1 c l input n (i + 1) here
+           else here
 
 @terminating
 scytheTokenS2 : String -> String -> String -> Int -> Int -> Int -> Int
@@ -98,14 +94,12 @@ scytheTokenS5 c l input n i best =
 @terminating
 scytheTokenS6 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS6 c l input n i best =
-  let
-    here = i * 65536 + 2
+  let here = i * 65536 + 2
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 7 then scytheTokenS12 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 7 then scytheTokenS12 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS7 : String -> String -> String -> Int -> Int -> Int -> Int
@@ -115,17 +109,14 @@ scytheTokenS7 c l input n i best =
 @terminating
 scytheTokenS8 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS8 c l input n i best =
-  let
-    here = i * 65536 + 9
+  let here = i * 65536 + 9
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-    in if bitAnd (stringByteAt l (0 + b)) 2 != 0
-      then scytheTokenS8 c l input n (i + 1) here
-      else let
-        k = stringByteAt c b
-      in if k == 8 then scytheTokenS13 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+         in if bitAnd (stringByteAt l (0 + b)) 2 != 0
+           then scytheTokenS8 c l input n (i + 1) here
+           else let k = stringByteAt c b
+                in if k == 8 then scytheTokenS13 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS9 : String -> String -> String -> Int -> Int -> Int -> Int
@@ -135,95 +126,81 @@ scytheTokenS9 c l input n i best =
 @terminating
 scytheTokenS10 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS10 c l input n i best =
-  let
-    here = i * 65536 + 10
+  let here = i * 65536 + 10
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-    in if bitAnd (stringByteAt l (0 + b)) 4 != 0
-      then scytheTokenS10 c l input n (i + 1) here
-      else here
+    else let b = stringByteAt input i
+         in if bitAnd (stringByteAt l (0 + b)) 4 != 0
+           then scytheTokenS10 c l input n (i + 1) here
+           else here
 
 @terminating
 scytheTokenS11 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS11 c l input n i best =
-  let
-    here = i * 65536 + 10
+  let here = i * 65536 + 10
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 10 or k == 12 or k == 14 or k == 15
-      then scytheTokenS10 c l input n (i + 1) here
-      else if k == 13 then scytheTokenS14 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 10 or k == 12 or k == 14 or k == 15
+           then scytheTokenS10 c l input n (i + 1) here
+           else if k == 13 then scytheTokenS14 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS12 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS12 c l input n i best =
-  let
-    here = i * 65536 + 12
+  let here = i * 65536 + 12
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-    in if bitAnd (stringByteAt l (0 + b)) 8 != 0
-      then scytheTokenS12 c l input n (i + 1) here
-      else here
+    else let b = stringByteAt input i
+         in if bitAnd (stringByteAt l (0 + b)) 8 != 0
+           then scytheTokenS12 c l input n (i + 1) here
+           else here
 
 @terminating
 scytheTokenS13 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS13 c l input n i best =
-  let
-    here = if best % 65536 == 0 then i * 65536 else best
+  let here = if best % 65536 == 0 then i * 65536 else best
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 10 then scytheTokenS15 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 10 then scytheTokenS15 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS14 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS14 c l input n i best =
-  let
-    here = i * 65536 + 10
+  let here = i * 65536 + 10
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 10 or k == 12 or k == 13 or k == 14
-      then scytheTokenS10 c l input n (i + 1) here
-      else if k == 15 then scytheTokenS16 c l input n (i + 1) here else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 10 or k == 12 or k == 13 or k == 14
+           then scytheTokenS10 c l input n (i + 1) here
+           else if k == 15 then scytheTokenS16 c l input n (i + 1) here else here
 
 @terminating
 scytheTokenS15 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS15 c l input n i best =
-  let
-    here = i * 65536 + 9
+  let here = i * 65536 + 9
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-    in if bitAnd (stringByteAt l (0 + b)) 16 != 0
-      then scytheTokenS15 c l input n (i + 1) here
-      else here
+    else let b = stringByteAt input i
+         in if bitAnd (stringByteAt l (0 + b)) 16 != 0
+           then scytheTokenS15 c l input n (i + 1) here
+           else here
 
 @terminating
 scytheTokenS16 : String -> String -> String -> Int -> Int -> Int -> Int
 scytheTokenS16 c l input n i best =
-  let
-    here = i * 65536 + 8
+  let here = i * 65536 + 8
   in if i >= n
     then here
-    else let
-      b = stringByteAt input i
-      k = stringByteAt c b
-    in if k == 10 or k == 12 or k == 13 or k == 14 or k == 15
-      then scytheTokenS10 c l input n (i + 1) here
-      else here
+    else let b = stringByteAt input i
+             k = stringByteAt c b
+         in if k == 10 or k == 12 or k == 13 or k == 14 or k == 15
+           then scytheTokenS10 c l input n (i + 1) here
+           else here
 
 -- Whether a match of this number is one to leave out: a variant written
 -- `@skip`, or one of the type's own skipped patterns.
@@ -256,10 +233,9 @@ scytheTokenGo
 scytheTokenGo c l input n at sofar
   | at >= n = scanned sofar
   | otherwise =
-    let
-      r = scytheTokenS0 c l input n at 0
-      id = r % 65536 - 1
-      upto = r / 65536
+    let r = scytheTokenS0 c l input n at 0
+        id = r % 65536 - 1
+        upto = r / 65536
     in if id < 0 or upto <= at
       then stuckAt at
       else if scytheTokenSkipped id
@@ -280,10 +256,9 @@ scytheTokenFold
 scytheTokenFold f c l input n at acc
   | at >= n = scanned acc
   | otherwise =
-    let
-      r = scytheTokenS0 c l input n at 0
-      id = r % 65536 - 1
-      upto = r / 65536
+    let r = scytheTokenS0 c l input n at 0
+        id = r % 65536 - 1
+        upto = r / 65536
     in if id < 0 or upto <= at
       then stuckAt at
       else if scytheTokenSkipped id
@@ -295,10 +270,9 @@ scytheTokenNext : String -> String -> String -> Int -> Int -> Result Error (Mayb
 scytheTokenNext c l input n at
   | at >= n = ended ()
   | otherwise =
-    let
-      r = scytheTokenS0 c l input n at 0
-      id = r % 65536 - 1
-      upto = r / 65536
+    let r = scytheTokenS0 c l input n at 0
+        id = r % 65536 - 1
+        upto = r / 65536
     in if id < 0 or upto <= at
       then stuckAt at
       else if scytheTokenSkipped id
@@ -316,17 +290,15 @@ scytheTokenStream
 scytheTokenStream c l input n at
   | at >= n = ()
   | otherwise =
-    let
-      r = scytheTokenS0 c l input n at 0
-      id = r % 65536 - 1
-      upto = r / 65536
+    let r = scytheTokenS0 c l input n at 0
+        id = r % 65536 - 1
+        upto = r / 65536
     in if id < 0 or upto <= at
       then yieldStuck at
       else if scytheTokenSkipped id
         then scytheTokenStream c l input n upto
-        else let
-          _ = yieldFound (scytheTokenMake id input at upto) at upto
-        in scytheTokenStream c l input n upto
+        else let _ = yieldFound (scytheTokenMake id input at upto) at upto
+             in scytheTokenStream c l input n upto
 
 -- The tokens of `input` as a stream (`Std.Stream`): each is yielded as it is
 -- read, as `Ok (Lexed token start stop)`, and where the input stops making

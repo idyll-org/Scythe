@@ -65,8 +65,7 @@ build n from re =
     Class negated ranges ->
       case fresh n of
         (n1, to) ->
-          let
-            rs = if negated then complement ranges else ranges
+          let rs = if negated then complement ranges else ranges
           in (V.foldl (moveRange from to) n1 rs, to)
     Cat rs -> V.foldl buildStep (n, from) rs
     Alt rs -> case fresh n of (n1, out) -> (V.foldl (buildBranch from out) n1 rs, out)
@@ -103,8 +102,7 @@ gaps Nil at sofar
   | at <= 255 = V.pushBack sofar (at, 255)
   | otherwise = sofar
 gaps ((lo, hi) :: rest) at sofar =
-  let
-    kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
+  let kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
   in gaps rest (if hi + 1 > at then hi + 1 else at) kept
 
 -- --- making it deterministic ---------------------------------------------------
@@ -118,9 +116,8 @@ closure n states = closureOf n (V.toList states) states
 closureOf : ONfa -> List Int -> Vector Int -> Vector Int
 closureOf n Nil seen = seen
 closureOf n (s :: rest) seen =
-  let
-    next = V.getOr V.empty (nfaEps n) s
-    unseen = V.filter (\t -> not (V.elem t seen)) next
+  let next = V.getOr V.empty (nfaEps n) s
+      unseen = V.filter (\t -> not (V.elem t seen)) next
   in closureOf n (V.toList (V.append (V.fromList rest) unseen)) (V.append seen unseen)
 
 -- Where `states` go on reading a byte in `lo..hi`.
@@ -134,15 +131,14 @@ stepMove lo hi inner (mlo, mhi, to)
   | otherwise = inner
 
 sortVec : Vector Int -> Vector Int
-sortVec v = V.fromList (sort (V.toList v))
+sortVec v = v |> V.toList |> sort |> V.fromList
 
 -- Every byte where a range begins or ends: the alphabet, in as few pieces as
 -- the patterns can tell apart.
 alphabet : ONfa -> Vector (Int, Int)
 alphabet n =
-  let
-    edges = V.foldl (\acc ms -> V.foldl edgePoints acc ms) (V.singleton 0) (nfaMoves n)
-    points = sortVec (V.filter (\p -> p <= 255) edges)
+  let edges = V.foldl (\acc ms -> V.foldl edgePoints acc ms) (V.singleton 0) (nfaMoves n)
+      points = sortVec (V.filter (\p -> p <= 255) edges)
   in intervals (V.toList (dedup points)) V.empty
 
 edgePoints : Vector Int -> (Int, Int, Int) -> Vector Int
@@ -168,8 +164,7 @@ nextBound (q :: _) = q - 1
 @pub
 oldCompile : Vector (Int, Re) -> ODfa
 oldCompile patterns =
-  let
-    start = ONfa (V.singleton V.empty) (V.singleton V.empty)
+  let start = ONfa (V.singleton V.empty) (V.singleton V.empty)
   in case V.foldl addPattern (start, V.empty) patterns of (n, ends) -> subset n ends
 
 addPattern : (ONfa, Vector (Int, Int)) -> (Int, Re) -> (ONfa, Vector (Int, Int))
@@ -180,9 +175,8 @@ addPattern (m, es) (id, re) =
 
 subset : ONfa -> Vector (Int, Int) -> ODfa
 subset n ends =
-  let
-    letters = alphabet n
-    first = sortVec (closure n (V.singleton 0))
+  let letters = alphabet n
+      first = sortVec (closure n (V.singleton 0))
   in explore n ends letters (first :: Nil) (M.insert (key first) 0 M.empty) V.empty V.empty
 
 -- One state of the machine at a time, adding whatever it leads to.
@@ -209,15 +203,13 @@ exploreLetter
   -> (Int, Int)
   -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int)
 exploreLetter n states (rs, queue, known) (lo, hi) =
-  let
-    to = sortVec (closure n (step n states lo hi))
+  let to = sortVec (closure n (step n states lo hi))
   in if V.isEmpty to
     then (rs, queue, known)
     else case M.lookup (key to) known of
       Just id -> (V.pushBack rs (lo, hi, id), queue, known)
       Nothing ->
-        let
-          id = M.size known
+        let id = M.size known
         in (V.pushBack rs (lo, hi, id), V.pushBack queue to, M.insert (key to) id known)
 
 -- What a set of states accepts: the earliest token any of them ends, or -1.
@@ -231,7 +223,7 @@ acceptEnd states best (state, id)
 
 -- A set of states, as text, so it can be looked up.
 key : Vector Int -> String
-key states = S.join "," (V.toList (V.map showInt states))
+key states = states |> V.map showInt |> V.toList |> S.join ","
 
 -- --- walking it ---------------------------------------------------------------
 
@@ -253,10 +245,9 @@ oldBytesOf input = V.map toInt (V.fromArray (stringToBytes input))
 @terminating
 walk : ODfa -> Vector Int -> Int -> Int -> Int -> Int -> (Int, Int)
 walk d bytes at state bestId bestEnd =
-  let
-    accepts = V.getOr (0 - 1) (dfaAccepts d) state
-    id = if accepts >= 0 then accepts else bestId
-    upto = if accepts >= 0 then at else bestEnd
+  let accepts = V.getOr (0 - 1) (dfaAccepts d) state
+      id = if accepts >= 0 then accepts else bestId
+      upto = if accepts >= 0 then at else bestEnd
   in case V.get bytes at of
     Nothing -> (id, upto)
     Just b ->
@@ -321,9 +312,8 @@ oldScanning d skip make input bytes at sofar
         -- so it counts as no match: better an error than a loop.
         if id < 0 or upto <= at
           then Err (Unexpected at)
-          else let
-            kept =
-              if V.elem id skip
-                then sofar
-                else V.pushBack sofar (OldLexed (make id (S.slice input at upto)) at upto)
-          in oldScanning d skip make input bytes upto kept
+          else let kept =
+                     if V.elem id skip
+                       then sofar
+                       else V.pushBack sofar (OldLexed (make id (S.slice input at upto)) at upto)
+               in oldScanning d skip make input bytes upto kept

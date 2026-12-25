@@ -114,11 +114,10 @@ bestOf : Int -> Int -> (() -> Int ! Eff) -> Int ! Eff
 bestOf reps best act
   | reps <= 0 = best
   | otherwise =
-    let
-      t0 = monotonic ()
-      _ = act ()
-      t1 = monotonic ()
-      took = t1 - t0
+    let t0 = monotonic ()
+        _ = act ()
+        t1 = monotonic ()
+        took = t1 - t0
     in bestOf (reps - 1) (if best < 0 or took < best then took else best) act
 
 @terminating
@@ -129,8 +128,7 @@ pad n s
 
 report : String -> Int -> Int -> () ! Eff
 report name bytes nanos =
-  let
-    perSecond = bytes * 1000000000 / (if nanos > 0 then nanos else 1)
+  let perSecond = bytes * 1000000000 / (if nanos > 0 then nanos else 1)
   in putStrLn (pad 22 name ++ pad 12 (showInt (nanos / 1000) ++ " us") ++ pad 14 (showInt (perSecond / 1000) ++ " KB/s"))
 
 run : String -> Int -> Int -> (() -> Int ! Eff) -> () ! Eff
@@ -150,31 +148,29 @@ corpus u =
 
 main : () -> () ! Eff
 main u =
-  let
-    text = corpus ()
-    bytes = S.byteLength text
+  let text = corpus ()
+      bytes = S.byteLength text
   in if bytes == 0
     then putStrLn "corpus.calc is not where this expects it: run `idyll run --release` from `Bench/`."
     else case lexer kinds of
       Err why -> putStrLn why
       Ok runtime ->
-        let
-          table = oldTable ()
-          tokens = countOf (lexTokenAll text)
-          _ =
-            putStrLn ("corpus.calc: " ++ showInt bytes ++ " bytes, " ++ showInt tokens ++ " tokens")
-          -- Lexers that disagree about how many tokens are in the file are not
-          -- lexing the same thing, and no number below would mean anything.
-          agree =
-            countOf (oldLex table text) == tokens and countOf (lexKindAll text) == tokens and countOf (lexAll runtime text) == tokens
-          _ = putStrLn ("all four agree on the count: " ++ (if agree then "True" else "False"))
-          _ = putStrLn ""
-          _ = putStrLn (pad 22 "lexer" ++ pad 12 "best" ++ pad 14 "throughput")
-          _ = run "before" bytes 3 (\v -> countOf (oldLex table text))
-          _ = run "after" bytes 5 (\v -> countOf (lexTokenAll text))
-          _ = run "after, kinds only" bytes 5 (\v -> countOf (lexKindAll text))
-          -- The same tokens, counted as they come rather than collected: what the
-          -- Rust bench does with logos's iterator, and so the like-for-like row.
-          _ = run "fold" bytes 20 (\v -> foldedOf (foldToken counted 0 text))
-          _ = run "fold, kinds only" bytes 20 (\v -> foldedOf (foldKind countedKind 0 text))
+        let table = oldTable ()
+            tokens = countOf (lexTokenAll text)
+            _ =
+              putStrLn ("corpus.calc: " ++ showInt bytes ++ " bytes, " ++ showInt tokens ++ " tokens")
+            -- Lexers that disagree about how many tokens are in the file are not
+            -- lexing the same thing, and no number below would mean anything.
+            agree =
+              countOf (oldLex table text) == tokens and countOf (lexKindAll text) == tokens and countOf (lexAll runtime text) == tokens
+            _ = putStrLn ("all four agree on the count: " ++ (if agree then "True" else "False"))
+            _ = putStrLn ""
+            _ = putStrLn (pad 22 "lexer" ++ pad 12 "best" ++ pad 14 "throughput")
+            _ = run "before" bytes 3 (\v -> countOf (oldLex table text))
+            _ = run "after" bytes 5 (\v -> countOf (lexTokenAll text))
+            _ = run "after, kinds only" bytes 5 (\v -> countOf (lexKindAll text))
+            -- The same tokens, counted as they come rather than collected: what the
+            -- Rust bench does with logos's iterator, and so the like-for-like row.
+            _ = run "fold" bytes 20 (\v -> foldedOf (foldToken counted 0 text))
+            _ = run "fold, kinds only" bytes 20 (\v -> foldedOf (foldKind countedKind 0 text))
         in run "run-time lexer" bytes 5 (\v -> countOf (lexAll runtime text))
