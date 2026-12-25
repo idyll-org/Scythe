@@ -25,11 +25,10 @@ quoted input =
 @test
 aCharacterLiteralIsOneCharacterOfAnyWidth : () -> () ! Test
 aCharacterLiteralIsOneCharacterOfAnyWidth u =
-  let
-    _ =
-      assertEq (quoted "'a' '\u{e9}' '\u{221e}'") (Ok (V.fromList #[
-        Quoted.Char "'a'",
-        Quoted.Char "'\u{e9}'",
-        Quoted.Char "'\u{221e}'"
-      ])) "one byte, two and three"
+  let _ =
+        assertEq (quoted "'a' '\u{e9}' '\u{221e}'") (Ok (V.fromList #[
+          Quoted.Char "'a'",
+          Quoted.Char "'\u{e9}'",
+          Quoted.Char "'\u{221e}'"
+        ])) "one byte, two and three"
   in assertEq (quoted "'ab'") (Err 0) "two characters are not one"

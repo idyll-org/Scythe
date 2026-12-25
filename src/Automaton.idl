@@ -102,8 +102,7 @@ readFrom : Array UInt8 -> Int -> Int -> Vector Int -> Int -> Bool -> Bool -> Vec
 readFrom bytes n i out cur neg any
   | i >= n = if any then V.pushBack out (signed cur neg) else out
   | otherwise =
-    let
-      b = toInt (arrayGetOr (toUInt8 0) bytes i)
+    let b = toInt (arrayGetOr (toUInt8 0) bytes i)
     -- `,` ends a number, `-` opens a negative one, and anything else is a digit.
     in if b == 44
       then readFrom bytes n (i + 1) (V.pushBack out (signed cur neg)) 0 False False
@@ -160,8 +159,7 @@ build n from re =
     Class negated ranges ->
       case fresh n of
         (n1, to) ->
-          let
-            rs = if negated then complement ranges else ranges
+          let rs = if negated then complement ranges else ranges
           in (V.foldl (moveRange from to) n1 rs, to)
     Cat rs -> V.foldl buildStep (n, from) rs
     Alt rs -> case fresh n of (n1, out) -> (V.foldl (buildBranch from out) n1 rs, out)
@@ -198,8 +196,7 @@ gaps Nil at sofar
   | at <= 255 = V.pushBack sofar (at, 255)
   | otherwise = sofar
 gaps ((lo, hi) :: rest) at sofar =
-  let
-    kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
+  let kept = if at < lo then V.pushBack sofar (at, lo - 1) else sofar
   in gaps rest (if hi + 1 > at then hi + 1 else at) kept
 
 -- --- making it deterministic ---------------------------------------------------
@@ -221,9 +218,8 @@ closure n states = closureOf n (V.toList states) states
 closureOf : Nfa -> List Int -> Vector Int -> Vector Int
 closureOf n Nil seen = seen
 closureOf n (s :: rest) seen =
-  let
-    next = V.getOr V.empty (nfaEps n) s
-    unseen = V.filter (\t -> not (V.elem t seen)) next
+  let next = V.getOr V.empty (nfaEps n) s
+      unseen = V.filter (\t -> not (V.elem t seen)) next
   in closureOf n (V.toList (V.append (V.fromList rest) unseen)) (V.append seen unseen)
 
 sortVec : Vector Int -> Vector Int
@@ -256,9 +252,8 @@ alphabet n = lettersOf (nfaMoves n)
 -- mention cut 0..255 into the pieces no row can tell apart.
 lettersOf : Vector (Vector (Int, Int, Int)) -> Vector (Int, Int)
 lettersOf rows =
-  let
-    edges = V.foldl (\acc ms -> V.foldl edgePoints acc ms) (V.singleton 0) rows
-    points = sortVec (V.filter (\p -> p <= 255) edges)
+  let edges = V.foldl (\acc ms -> V.foldl edgePoints acc ms) (V.singleton 0) rows
+      points = sortVec (V.filter (\p -> p <= 255) edges)
   in intervals (V.toList (uniq points)) V.empty
 
 edgePoints : Vector Int -> (Int, Int, Int) -> Vector Int
@@ -344,11 +339,10 @@ subset
   -> Vector (Int, Int)
   -> (Vector (Vector (Int, Int, Int)), Vector Int, Vector (Vector Int), Vector (Vector Int))
 subset n ends =
-  let
-    letters = alphabet n
-    eclose = closures n
-    first = V.getOr V.empty eclose 0
-    ctx = Ctx (nfaMoves n) eclose (letterIndex letters) letters (acceptsAll n ends)
+  let letters = alphabet n
+      eclose = closures n
+      first = V.getOr V.empty eclose 0
+      ctx = Ctx (nfaMoves n) eclose (letterIndex letters) letters (acceptsAll n ends)
   in explore ctx (V.toList (V.singleton first)) (M.insert (key first) 0 M.empty) V.empty V.empty V.empty (V.singleton V.empty)
 
 -- Every token that ends at each state of the nondeterministic machine.
@@ -373,11 +367,10 @@ explore
   -> (Vector (Vector (Int, Int, Int)), Vector Int, Vector (Vector Int), Vector (Vector Int))
 explore ctx Nil seen moves accepts sets paths = (moves, accepts, sets, paths)
 explore (Ctx nmoves eclose letterOf letters acc) (states :: rest) seen moves accepts sets paths =
-  let
-    ctx = Ctx nmoves eclose letterOf letters acc
-    buckets = targets nmoves letterOf (V.len letters) states
-    here = V.getOr V.empty paths (V.len moves)
-    ids = acceptedBy acc states
+  let ctx = Ctx nmoves eclose letterOf letters acc
+      buckets = targets nmoves letterOf (V.len letters) states
+      here = V.getOr V.empty paths (V.len moves)
+      ids = acceptedBy acc states
   in case V.foldl (exploreLetter eclose letters buckets here) (V.empty, V.fromList rest, seen, paths) (V.range 0 (V.len letters)) of
     (rows, todo1, seen1, paths1) ->
       explore ctx (V.toList todo1) seen1 (V.pushBack moves rows) (V.pushBack accepts (V.getOr none ids 0)) (V.pushBack sets ids) paths1
@@ -391,24 +384,21 @@ exploreLetter
   -> Int
   -> (Vector (Int, Int, Int), Vector (Vector Int), HashMap String Int, Vector (Vector Int))
 exploreLetter eclose letters buckets here (rs, queue, known, paths) i =
-  let
-    hit = V.getOr V.empty buckets i
+  let hit = V.getOr V.empty buckets i
   in if V.isEmpty hit
     then (rs, queue, known, paths)
-    else let
-      to = closeAll eclose hit
-      lo = lowOf (V.getOr (0, 0) letters i)
-      hi = highOf (V.getOr (0, 0) letters i)
-    in case M.lookup (key to) known of
-      Just id -> (V.pushBack rs (lo, hi, id), queue, known, paths)
-      Nothing ->
-        let
-          id = M.size known
-        in ( V.pushBack rs (lo, hi, id)
-          , V.pushBack queue to
-          , M.insert (key to) id known
-          , V.pushBack paths (V.pushBack here lo)
-          )
+    else let to = closeAll eclose hit
+             lo = lowOf (V.getOr (0, 0) letters i)
+             hi = highOf (V.getOr (0, 0) letters i)
+         in case M.lookup (key to) known of
+           Just id -> (V.pushBack rs (lo, hi, id), queue, known, paths)
+           Nothing ->
+             let id = M.size known
+             in ( V.pushBack rs (lo, hi, id)
+               , V.pushBack queue to
+               , M.insert (key to) id known
+               , V.pushBack paths (V.pushBack here lo)
+               )
 
 highOf : (Int, Int) -> Int
 highOf (_, hi) = hi
@@ -449,20 +439,18 @@ prune
   -> Vector Int
   -> (Vector (Vector (Int, Int, Int)), Vector Int)
 prune moves accepts =
-  let
-    live = liveFix moves (V.map (\a -> a >= 0) accepts)
-    -- The start state stays whatever the answer, so that a machine which accepts
-    -- nothing at all is still a machine.
-    live1 = V.set live 0 True
+  let live = liveFix moves (V.map (\a -> a >= 0) accepts)
+      -- The start state stays whatever the answer, so that a machine which accepts
+      -- nothing at all is still a machine.
+      live1 = V.set live 0 True
   in keepStates moves accepts live1
 
 @terminating
 liveFix : Vector (Vector (Int, Int, Int)) -> Vector Bool -> Vector Bool
 liveFix moves live =
-  let
-    next =
-      V.map (\i ->
-        V.getOr False live i or V.any (leadsLive live) (V.getOr V.empty moves i)) (V.range 0 (V.len live))
+  let next =
+        V.map (\i ->
+          V.getOr False live i or V.any (leadsLive live) (V.getOr V.empty moves i)) (V.range 0 (V.len live))
   in if countTrue next == countTrue live then next else liveFix moves next
 
 leadsLive : Vector Bool -> (Int, Int, Int) -> Bool
@@ -478,9 +466,8 @@ keepStates
   -> Vector Bool
   -> (Vector (Vector (Int, Int, Int)), Vector Int)
 keepStates moves accepts live =
-  let
-    ids = renumber live
-    kept = V.filter (\i -> V.getOr False live i) (V.range 0 (V.len live))
+  let ids = renumber live
+      kept = V.filter (\i -> V.getOr False live i) (V.range 0 (V.len live))
   in -- The edges that survive are chosen by the *old* number, and only then
   -- renumbered: asking `ids` about a number it has already answered for
   -- would be asking it the wrong question.
@@ -515,15 +502,14 @@ minimize
   -> Vector Int
   -> (Vector (Vector (Int, Int, Int)), Vector Int)
 minimize moves accepts =
-  let
-    canon = canonical moves accepts
+  let canon = canonical moves accepts
   in if V.len (V.filter (\i -> V.getOr 0 canon i != i) (V.range 0 (V.len accepts))) == 0
     then (moves, accepts)
     else let -- Point every edge at the canonical state, then drop the states that are no
-    -- longer anybody's canonical one, and go round again.
-      rewritten = V.map (\row -> V.map (pointAt canon) row) moves
-      live = V.map (\i -> V.getOr 0 canon i == i) (V.range 0 (V.len accepts))
-    in case keepStates rewritten accepts live of (moves1, accepts1) -> minimize moves1 accepts1
+         -- longer anybody's canonical one, and go round again.
+         rewritten = V.map (\row -> V.map (pointAt canon) row) moves
+         live = V.map (\i -> V.getOr 0 canon i == i) (V.range 0 (V.len accepts))
+         in case keepStates rewritten accepts live of (moves1, accepts1) -> minimize moves1 accepts1
 
 pointAt : Vector Int -> (Int, Int, Int) -> (Int, Int, Int)
 pointAt canon (lo, hi, to) = (lo, hi, V.getOr 0 canon to)
@@ -541,8 +527,7 @@ canonStep
   -> Int
   -> (Vector Int, HashMap String Int)
 canonStep moves accepts (ids, seen) i =
-  let
-    k = stateKey moves accepts i
+  let k = stateKey moves accepts i
   in case M.lookup k seen of
     Just first -> (V.pushBack ids first, seen)
     Nothing -> (V.pushBack ids i, M.insert k i seen)
@@ -561,11 +546,10 @@ showMove (lo, hi, to) = showInt lo ++ "-" ++ showInt hi ++ ">" ++ showInt to
 -- The machine as the three arrays a walk reads.
 tabulate : Vector (Vector (Int, Int, Int)) -> Vector Int -> Dfa
 tabulate moves accepts =
-  let
-    letters = lettersOf moves
-    wide = V.len letters
-    classOf = letterIndex letters
-    trans = transTable moves classOf wide
+  let letters = lettersOf moves
+      wide = V.len letters
+      classOf = letterIndex letters
+      trans = transTable moves classOf wide
   in case mergeClasses classOf trans wide (V.len accepts) of
     (classOf1, trans1, narrow) ->
       Dfa (V.toArray classOf1) (V.toArray trans1) (V.toArray accepts) narrow
@@ -586,18 +570,17 @@ fillEdge classOf cells (lo, hi, to) =
 -- table without changing a single answer it gives.
 mergeClasses : Vector Int -> Vector Int -> Int -> Int -> (Vector Int, Vector Int, Int)
 mergeClasses classOf trans wide states =
-  let
-    ids = columnIds trans wide states
-    narrow = 1 + V.foldl (\m c -> if c > m then c else m) 0 ids
+  let ids = columnIds trans wide states
+      narrow = 1 + V.foldl (\m c -> if c > m then c else m) 0 ids
   in if narrow == wide
     then (classOf, trans, wide)
     else let -- The first old class that was given each new number stands for it.
-      firsts = V.map (\c -> firstWith ids c) (V.range 0 narrow)
-    in ( V.map (\c -> V.getOr 0 ids c) classOf
-      , V.concatMap (\s ->
-        V.map (\old -> V.getOr none trans (s * wide + old)) firsts) (V.range 0 states)
-      , narrow
-      )
+         firsts = V.map (\c -> firstWith ids c) (V.range 0 narrow)
+         in ( V.map (\c -> V.getOr 0 ids c) classOf
+           , V.concatMap (\s ->
+             V.map (\old -> V.getOr none trans (s * wide + old)) firsts) (V.range 0 states)
+           , narrow
+           )
 
 firstWith : Vector Int -> Int -> Int
 firstWith ids c =
@@ -618,8 +601,7 @@ columnStep
   -> Int
   -> (Vector Int, HashMap String Int, Int)
 columnStep trans wide states (ids, seen, next) c =
-  let
-    k = columnKey trans wide states c
+  let k = columnKey trans wide states c
   in case M.lookup k seen of
     Just id -> (V.pushBack ids id, seen, next)
     Nothing -> (V.pushBack ids next, M.insert k next seen, next + 1)
@@ -670,8 +652,7 @@ longest d input = longestFrom d (bytesOf input) 0
 @pub
 longestFrom : Dfa -> Array UInt8 -> Int -> (Int, Int)
 longestFrom (Dfa classOf trans accepts wide) bytes at =
-  let
-    r = walkBytes classOf trans accepts wide bytes (arrayLen bytes) 0 at 0
+  let r = walkBytes classOf trans accepts wide bytes (arrayLen bytes) 0 at 0
   in if r == 0 then (none, at) else (matchId r, matchEnd r)
 
 -- The longest match in `input` from byte `at`, packed: what a scanner calls,
@@ -715,28 +696,25 @@ bounded input end = let n = stringByteLength input in if end < n then end else n
 @terminating
 walk : Array Int -> Array Int -> Array Int -> Int -> String -> Int -> Int -> Int -> Int -> Int
 walk classOf trans accepts wide input n state i best =
-  let
-    acc = arrayGetOr none accepts state
-    best1 = if acc >= 0 then packMatch i acc else best
+  let acc = arrayGetOr none accepts state
+      best1 = if acc >= 0 then packMatch i acc else best
   in if i >= n
     then best1
-    else let
-      to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (stringByteAt input i))
-    in if to < 0 then best1 else walk classOf trans accepts wide input n to (i + 1) best1
+    else let to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (stringByteAt input i))
+         in if to < 0 then best1 else walk classOf trans accepts wide input n to (i + 1) best1
 
 -- The walk `reachFrom` takes: as `walk`, but a state that does not accept
 -- notes where it is while nothing has matched yet.
 @terminating
 reachWalk : Array Int -> Array Int -> Array Int -> Int -> String -> Int -> Int -> Int -> Int -> Int
 reachWalk classOf trans accepts wide input n state i best =
-  let
-    acc = arrayGetOr none accepts state
-    here = if acc >= 0 then i * 65536 + acc + 1 else (if best % 65536 == 0 then i * 65536 else best)
+  let acc = arrayGetOr none accepts state
+      here =
+        if acc >= 0 then i * 65536 + acc + 1 else (if best % 65536 == 0 then i * 65536 else best)
   in if i >= n
     then here
-    else let
-      to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (stringByteAt input i))
-    in if to < 0 then here else reachWalk classOf trans accepts wide input n to (i + 1) here
+    else let to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (stringByteAt input i))
+         in if to < 0 then here else reachWalk classOf trans accepts wide input n to (i + 1) here
 
 -- The same over bytes already in an array.
 @terminating
@@ -752,20 +730,17 @@ walkBytes
   -> Int
   -> Int
 walkBytes classOf trans accepts wide bytes n state i best =
-  let
-    acc = arrayGetOr none accepts state
-    best1 = if acc >= 0 then packMatch i acc else best
+  let acc = arrayGetOr none accepts state
+      best1 = if acc >= 0 then packMatch i acc else best
   in if i >= n
     then best1
-    else let
-      to =
-        arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (toInt (arrayGetOr (toUInt8 0) bytes i)))
-    in if to < 0 then best1 else walkBytes classOf trans accepts wide bytes n to (i + 1) best1
+    else let to =
+               arrayGetOr none trans (state * wide + arrayGetOr 0 classOf (toInt (arrayGetOr (toUInt8 0) bytes i)))
+         in if to < 0 then best1 else walkBytes classOf trans accepts wide bytes n to (i + 1) best1
 
 -- Where `state` goes on reading `b`, or nothing.
 @pub
 next : Dfa -> Int -> Int -> Maybe Int
 next (Dfa classOf trans _ wide) state b =
-  let
-    to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf b)
+  let to = arrayGetOr none trans (state * wide + arrayGetOr 0 classOf b)
   in if to < 0 then Nothing else Just to

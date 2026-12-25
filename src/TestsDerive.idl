@@ -66,8 +66,7 @@ aVariantWithABadPatternIsReportedThere : () -> () ! Test
 aVariantWithABadPatternIsReportedThere u =
   case derived (Data Nil Public "T" Nil (Ctor (attr "regex" "[a" :: Nil) "Bad" Nil :: Nil)) of
     Err (Failure at why) ->
-      let
-        _ = assertEq at (Just "Bad") "at the variant"
+      let _ = assertEq at (Just "Bad") "at the variant"
       in assertTrue (S.contains "not a pattern" why) why
     Ok _ -> assertTrue False "it should have given up"
 
@@ -82,17 +81,15 @@ aVariantWithoutAPatternIsReportedThere u =
 @test
 aStrictTypeIsCheckedAgainstLogossRule : () -> () ! Test
 aStrictTypeIsCheckedAgainstLogossRule u =
-  let
-    name = \ps -> Ctor (Attr "regex" (E.Lit.Str "[a-z]+" :: Nil) :: ps) "Name" Nil
-    hex = Ctor (attr "regex" "[a-c]+" :: Nil) "Hex" Nil
-    strict = Attr "strict" Nil :: Nil
-    _ =
-      case derived (Data strict Public "T" Nil (name Nil :: hex :: Nil)) of
-        Err (Failure at why) ->
-          let
-            _ = assertEq at (Just "T") "at the type"
-          in assertTrue (S.contains "at priority 2" why) why
-        Ok _ -> assertTrue False "a tie should have been refused"
+  let name = \ps -> Ctor (Attr "regex" (E.Lit.Str "[a-z]+" :: Nil) :: ps) "Name" Nil
+      hex = Ctor (attr "regex" "[a-c]+" :: Nil) "Hex" Nil
+      strict = Attr "strict" Nil :: Nil
+      _ =
+        case derived (Data strict Public "T" Nil (name Nil :: hex :: Nil)) of
+          Err (Failure at why) ->
+            let _ = assertEq at (Just "T") "at the type"
+            in assertTrue (S.contains "at priority 2" why) why
+          Ok _ -> assertTrue False "a tie should have been refused"
   in case derived (Data strict Public "T" Nil (name (Attr "priority" (E.Lit.Int 3 :: Nil) :: Nil) :: hex :: Nil)) of
     Ok code -> assertTrue (S.contains "T.Name" code) "settled by `@priority`"
     Err (Failure at why) -> assertTrue False why
@@ -102,14 +99,12 @@ aStrictTypeIsCheckedAgainstLogossRule u =
 @test
 aVirtualVariantTakesAnyFields : () -> () ! Test
 aVirtualVariantTakesAnyFields u =
-  let
-    hole = Ctor (Attr "virtual" Nil :: Nil) "Hole" (Var (Local "Int") :: Nil)
-    sig = E.Ctor.Sig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
-    plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil
+  let hole = Ctor (Attr "virtual" Nil :: Nil) "Hole" (Var (Local "Int") :: Nil)
+      sig = E.Ctor.Sig (Attr "virtual" Nil :: Nil) "Gap" (Var (Local "T"))
+      plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil
   in case derived (Data Nil Public "T" Nil (hole :: sig :: plus :: Nil)) of
     Ok code ->
-      let
-        _ = assertTrue (not (S.contains "T.Hole" code)) "never made"
+      let _ = assertTrue (not (S.contains "T.Hole" code)) "never made"
       in assertTrue (S.contains "T.Plus" code) "beside one that is"
     Err (Failure at why) -> assertTrue False why
 
@@ -124,14 +119,12 @@ aVirtualVariantWithAPatternIsReportedThere u =
 @test
 theDeriveWritesWhatTheTypeAsksFor : () -> () ! Test
 theDeriveWritesWhatTheTypeAsksFor u =
-  let
-    plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil :: Nil
-    asked = attr "entry" "next" :: attr "runtime" "My.Lexing" :: Nil
+  let plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil :: Nil
+      asked = attr "entry" "next" :: attr "runtime" "My.Lexing" :: Nil
   in case derived (Data asked Public "T" Nil plus) of
     Ok code ->
-      let
-        _ =
-          assertTrue (S.contains "\nnextT : String -> Int -> Result My.Lexing.Error" code) "`next`, over the runtime named"
+      let _ =
+            assertTrue (S.contains "\nnextT : String -> Int -> Result My.Lexing.Error" code) "`next`, over the runtime named"
       in assertTrue (not (S.contains "lexT" code or S.contains "Scythe." code)) "and nothing else"
     Err (Failure at why) -> assertTrue False why
 
@@ -145,12 +138,11 @@ aTokenTakesNoFieldButItsText u =
 @test
 theLexerIsAsVisibleAsTheType : () -> () ! Test
 theLexerIsAsVisibleAsTheType u =
-  let
-    plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil :: Nil
-    _ =
-      case derived (Data Nil Private "T" Nil plus) of
-        Ok code -> assertTrue (not (S.contains "@pub" code)) "a private type's lexer is private"
-        Err (Failure at why) -> assertTrue False why
+  let plus = Ctor (attr "token" "+" :: Nil) "Plus" Nil :: Nil
+      _ =
+        case derived (Data Nil Private "T" Nil plus) of
+          Ok code -> assertTrue (not (S.contains "@pub" code)) "a private type's lexer is private"
+          Err (Failure at why) -> assertTrue False why
   in case derived (Data Nil Package "T" Nil plus) of
     Ok code -> assertTrue (S.contains "@pub(pkg)\nlexT " code) "a package's type's, the package's"
     Err (Failure at why) -> assertTrue False why

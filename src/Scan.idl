@@ -77,10 +77,9 @@ scanFrom
 scanFrom d skip make input n at sofar
   | at >= n = Ok sofar
   | otherwise =
-    let
-      r = matchFrom d input at
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFrom d input at
+        id = matchId r
+        upto = matchEnd r
     -- A pattern that matches nothing at all would leave the scan where it is,
     -- so it counts as no match: better an error than a loop.
     in if id < 0 or upto <= at
@@ -121,10 +120,9 @@ foldFrom
 foldFrom d skip make f n input at acc
   | at >= n = Ok acc
   | otherwise =
-    let
-      r = matchFrom d input at
-      id = matchId r
-      upto = matchEnd r
+    let r = matchFrom d input at
+        id = matchId r
+        upto = matchEnd r
     in if id < 0 or upto <= at
       then Err (Unexpected at)
       else if skipped skip id 0
