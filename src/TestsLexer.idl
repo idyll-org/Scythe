@@ -66,13 +66,12 @@ streamed lx input = input |> lex lx |> Stream.toVec |> V.map plain
 theTokensComeAsAStreamAndThenWhereTheyStopped : () -> () ! Test
 theTokensComeAsAStreamAndThenWhereTheyStopped u =
   withCalc (\lx ->
-    let
-      _ =
-        assertEq (streamed lx "x + 1") (vec #[
-          Ok (Token.Ident "x"),
-          Ok Token.Plus,
-          Ok (Token.Number "1")
-        ]) "each token in turn"
+    let _ =
+          assertEq (streamed lx "x + 1") (vec #[
+            Ok (Token.Ident "x"),
+            Ok Token.Plus,
+            Ok (Token.Number "1")
+          ]) "each token in turn"
     in assertEq (streamed lx "x ? 1") (vec #[
       Ok (Token.Ident "x"),
       Err 2
@@ -112,8 +111,7 @@ allPlaced (Err _) = V.empty
 theStreamIsWhatIsLexedAllAtOnce : () -> () ! Test
 theStreamIsWhatIsLexedAllAtOnce u =
   withCalc (\lx ->
-    let
-      input = "let rate = 2.5 * (x + 40) -- how much\n"
+    let input = "let rate = 2.5 * (x + 40) -- how much\n"
     in assertEq (V.map placedOr (Stream.toVec (lex lx input))) (allPlaced (lexAll lx input)) "the same, in the same places")
 
 unwrap : Result Error (Maybe (Lexed Token)) -> Maybe (Lexed Token)
@@ -124,23 +122,21 @@ unwrap (Err _) = Nothing
 theNextTokenIsReadFromAnyOffset : () -> () ! Test
 theNextTokenIsReadFromAnyOffset u =
   withCalc (\lx ->
-    let
-      input = "let x = 4 -- four\n  + y"
-      _ = assertEq (M.map tokenOf (unwrap (nextAt lx input 0))) (Just Token.Let) "the first"
-      _ =
-        assertEq (M.map placed (unwrap (nextAt lx input 8))) (Just (Token.Number "4", 8, 9)) "from the middle"
-      _ =
-        assertEq (M.map tokenOf (unwrap (nextAt lx input 9))) (Just Token.Plus) "past a comment and a line"
+    let input = "let x = 4 -- four\n  + y"
+        _ = assertEq (M.map tokenOf (unwrap (nextAt lx input 0))) (Just Token.Let) "the first"
+        _ =
+          assertEq (M.map placed (unwrap (nextAt lx input 8))) (Just (Token.Number "4", 8, 9)) "from the middle"
+        _ =
+          assertEq (M.map tokenOf (unwrap (nextAt lx input 9))) (Just Token.Plus) "past a comment and a line"
     in assertEq (M.map tokenOf (unwrap (nextAt lx input 23))) Nothing "nothing at the end")
 
 @test
 theMachineReachesTheEndOfTheLongestMatch : () -> () ! Test
 theMachineReachesTheEndOfTheLongestMatch u =
   withCalc (\lx ->
-    let
-      _ = assertEq (reach lx "letter = 1" 0) 6 "a name, not `let`"
-      _ = assertEq (reach lx "2.5x" 0) 3 "a number with its fraction"
-      _ = assertEq (reach lx "2.x" 0) 1 "the fraction it could not finish is given back"
+    let _ = assertEq (reach lx "letter = 1" 0) 6 "a name, not `let`"
+        _ = assertEq (reach lx "2.5x" 0) 3 "a number with its fraction"
+        _ = assertEq (reach lx "2.x" 0) 1 "the fraction it could not finish is given back"
     in assertEq (reach lx "?" 0) 0 "nothing at all")
 
 -- `nextBefore` and `reachBefore` read the input as if it stopped at `end`: a
@@ -149,19 +145,18 @@ theMachineReachesTheEndOfTheLongestMatch u =
 aPartOfTheInputIsLexedWhereItIs : () -> () ! Test
 aPartOfTheInputIsLexedWhereItIs u =
   withCalc (\lx ->
-    let
-      input = "let x = 42 + y"
-      _ =
-        assertEq (M.map placed (unwrap (nextBefore lx input 8 9))) (Just (Token.Number "4", 8, 9)) "a number cut short at the end"
-      _ =
-        assertEq (M.map placed (unwrap (nextBefore lx input 0 99))) (Just (Token.Let, 0, 3)) "an end past the input is its end"
-      _ =
-        assertEq (M.map tokenOf (unwrap (nextBefore lx input 3 5))) (Just (Token.Ident "x")) "past what is skipped"
-      _ =
-        assertEq (M.map tokenOf (unwrap (nextBefore lx input 5 6))) Nothing "only skipped before the end"
-      _ = assertEq (M.map tokenOf (unwrap (nextBefore lx input 8 8))) Nothing "nothing at the end"
-      _ = assertEq (reachBefore lx "letter" 0 3) 3 "`let`, the name cut short"
-      _ = assertEq (reachBefore lx "2.5" 0 2) 1 "the fraction past the end is given back"
+    let input = "let x = 42 + y"
+        _ =
+          assertEq (M.map placed (unwrap (nextBefore lx input 8 9))) (Just (Token.Number "4", 8, 9)) "a number cut short at the end"
+        _ =
+          assertEq (M.map placed (unwrap (nextBefore lx input 0 99))) (Just (Token.Let, 0, 3)) "an end past the input is its end"
+        _ =
+          assertEq (M.map tokenOf (unwrap (nextBefore lx input 3 5))) (Just (Token.Ident "x")) "past what is skipped"
+        _ =
+          assertEq (M.map tokenOf (unwrap (nextBefore lx input 5 6))) Nothing "only skipped before the end"
+        _ = assertEq (M.map tokenOf (unwrap (nextBefore lx input 8 8))) Nothing "nothing at the end"
+        _ = assertEq (reachBefore lx "letter" 0 3) 3 "`let`, the name cut short"
+        _ = assertEq (reachBefore lx "2.5" 0 2) 1 "the fraction past the end is given back"
     in assertEq (reachBefore lx "letter" 0 99) 6 "the whole name")
 
 tokensOf : Result Error (Vector (Lexed Token)) -> Vector Token
@@ -212,8 +207,7 @@ aTypeLevelSkipLosesToAToken u =
   case lexer (V.fromList #[skipping "[a-z]+", literal "let" Token.Let]) of
     Err why -> assertTrue False why
     Ok lx ->
-      let
-        _ = assertEq (tokensOf (lexAll lx "let lets")) V.empty "a space matches nothing"
+      let _ = assertEq (tokensOf (lexAll lx "let lets")) V.empty "a space matches nothing"
       in assertEq (tokensOf (lexAll lx "letlets")) V.empty "the longer skip wins; nothing kept"
 
 @test
@@ -224,8 +218,7 @@ aFoldCountsWithoutKeeping u =
 @test
 aBadPatternIsSaid : () -> () ! Test
 aBadPatternIsSaid u =
-  let
-    _ = assertTrue (regex "[a" Token.Plus |> V.singleton |> lexer |> isErr) "an unclosed class"
+  let _ = assertTrue (regex "[a" Token.Plus |> V.singleton |> lexer |> isErr) "an unclosed class"
   in assertTrue (badSkip |> V.singleton |> lexer |> isErr) "an unclosed group"
 
 -- `lexerUtf8` reads the patterns over characters: a character literal is one
@@ -233,17 +226,16 @@ aBadPatternIsSaid u =
 @test
 aLexerOverCharactersTakesACharacterWhole : () -> () ! Test
 aLexerOverCharactersTakesACharacterWhole u =
-  let
-    rules = V.fromList #[skip (regex " +" Token.Whitespace), regexText "'[^'\\n]'" Token.Ident]
-    _ =
-      case lexerUtf8 rules of
-        Err why -> assertTrue False why
-        Ok lx ->
-          assertEq (tokensOf (lexAll lx "'\u{e9}' '\u{221e}' 'a'")) (vec #[
-            Token.Ident "'\u{e9}'",
-            Token.Ident "'\u{221e}'",
-            Token.Ident "'a'"
-          ]) "each character literal, whole"
+  let rules = V.fromList #[skip (regex " +" Token.Whitespace), regexText "'[^'\\n]'" Token.Ident]
+      _ =
+        case lexerUtf8 rules of
+          Err why -> assertTrue False why
+          Ok lx ->
+            assertEq (tokensOf (lexAll lx "'\u{e9}' '\u{221e}' 'a'")) (vec #[
+              Token.Ident "'\u{e9}'",
+              Token.Ident "'\u{221e}'",
+              Token.Ident "'a'"
+            ]) "each character literal, whole"
   in case lexer rules of
     Err why -> assertTrue False why
     Ok lx -> assertTrue (isErr (lexAll lx "'\u{e9}'")) "where over bytes it is two"
