@@ -1,6 +1,6 @@
 -- A small declaration, as a user would write one first.
 
-use Scythe.Derive (deriveLexer)
+use Scythe (Lexer)
 
 @derive(Lexer, PartialEq, Debug)
 @pub

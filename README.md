@@ -4,7 +4,7 @@ A lexer written for you, from the tokens you declare.
 
 ```idris
 -- src/Tokens.idl
-use Scythe.Derive (deriveLexer)
+use Scythe (Lexer)
 
 @derive(Lexer, PartialEq, Debug)
 @pub
@@ -19,7 +19,9 @@ data Token
 `@derive(Lexer)` writes, beside the type, while the package is compiled,
 `lexToken`: the tokens as a [`Std.Stream`](https://github.com/idyll-org/Idyll/blob/master/lib/Std/src/Stream.idl),
 each yielded as it is read. (The derive is Idyll code, `Scythe.Derive`, that
-the compiler runs: [Idyll's derives](https://github.com/idyll-org/Idyll/blob/master/docs/ELAB.md).)
+the compiler runs: [Idyll's derives](https://github.com/idyll-org/Idyll/blob/master/docs/ELAB.md).
+`use Scythe (Lexer)` brings the derive, and the run-time lexer's type of that
+name with it.)
 
 ```idris
 use Std.Stream as Stream
@@ -89,7 +91,7 @@ ways in share everything with it — the pattern reader, the automaton and its
 passes — differing only in when the machine is built and whether it is written
 out as code or walked as tables:
 
-- **The derive** (`Scythe.Derive.deriveLexer`), above: `@token`, `@regex`,
+- **The derive** (`Lexer`), above: `@token`, `@regex`,
   `@skip`, `@priority` and `@virtual` on the variants, `@skip("…")`, `@utf8`
   and `@strict` on the type, and the lexer written as code beside it, a
   function per state, every time the package is compiled. A pattern that is

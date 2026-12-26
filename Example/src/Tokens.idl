@@ -11,7 +11,7 @@
 -- match the same text the one declared first is the one logos would pick:
 -- `Let` before `Ident`, as logos's priorities for them (6 over 2) have it.
 
-use Scythe.Derive (deriveLexer)
+use Scythe (Lexer)
 
 @derive(Lexer, PartialEq, Debug)
 @strict

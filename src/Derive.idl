@@ -2,7 +2,7 @@
 -- program is compiled (Idyll's elaborator reflection, docs/ELAB.md in the
 -- Idyll repository).
 --
---     use Scythe.Derive (deriveLexer)
+--     use Scythe (Lexer)
 --
 --     @derive(Lexer, PartialEq, Debug)
 --     @skip("--[^\n]*")
@@ -48,6 +48,7 @@ use Scythe.Regex (Re)
 use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, virtualOf, strictly, optionsOf, writtenWith)
 
 @pub
+@derive_macro(Lexer)
 deriveLexer : Data -> List Decl ! Elab
 deriveLexer d =
   let name = E.dataName d

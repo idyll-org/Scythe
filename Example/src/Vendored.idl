@@ -5,7 +5,7 @@
 -- `nextKindBefore` and `reachKind`, and nothing the others would need. The
 -- generator reads the same two lines above a declaration's `data`.
 
-use Scythe.Derive (deriveLexer)
+use Scythe (Lexer)
 use Calc.Runtime (Lexed, Error, token, errorAt)
 use Std.Maybe as M
 use Std.Test (assertEq)
