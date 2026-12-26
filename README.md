@@ -1,4 +1,4 @@
-# scythe
+# Scythe
 
 A lexer written for you, from the tokens you declare.
 
@@ -7,7 +7,8 @@ A lexer written for you, from the tokens you declare.
 use Scythe (Lexer)
 
 @derive(Lexer, PartialEq, Debug)
-@pub data Token
+@pub
+data Token
   = @regex("[ \t\r\n]+") @skip Whitespace
   | @token("+") Plus
   | @token("let") Let
@@ -50,13 +51,14 @@ use Scythe (Rule, lexer, literal, regex, regexText, skip, lexAll)
 data Token = Whitespace | Plus | Let | Number String | Ident String
 
 tokens : Vector (Rule Token)
-tokens = V.fromList #[
-  skip (regex "[ \t\r\n]+" Token.Whitespace),
-  literal "+" Token.Plus,
-  literal "let" Token.Let,
-  regexText "[0-9]+" Token.Number,
-  regexText "[a-zA-Z_][a-zA-Z0-9_]*" Token.Ident
-]
+tokens =
+  V.fromList #[
+    skip (regex "[ \t\r\n]+" Token.Whitespace),
+    literal "+" Token.Plus,
+    literal "let" Token.Let,
+    regexText "[0-9]+" Token.Number,
+    regexText "[a-zA-Z_][a-zA-Z0-9_]*" Token.Ident
+  ]
 
 -- lexer tokens : Result String (Lexer Token), then
 -- lexAll lx "let x 1 + 23" answers what lexTokenAll does
@@ -71,6 +73,15 @@ Code. Most of the code, the tests, the documentation and the commit messages in
 this repository were written by an agent, under the direction of the project's
 author, who decides the design and what goes in. Read it, and rely on it, with
 that in mind.
+
+## Install
+
+In `Idyll.toml`:
+
+```toml
+[dependencies]
+Scythe = { git = "https://github.com/idyll-org/Scythe", branch = "main" }
+```
 
 ## Three ways to declare a lexer, and why
 
@@ -135,8 +146,8 @@ refused, with each disagreement and the shortest text that shows it:
 
 ```
 `@strict`: where two patterns match the same text, logos takes the one of highest priority, and refuses a tie; Scythe takes the one declared first.
-  `Upper` and `Type` both match "Type": `Upper` wins here, being declared first, where logos takes `Type` (priority 8 over 1): declare it first, or give `Upper` a higher `@priority(…)`
   `A` and `B` both match "a" at priority 2, which logos refuses: give the one that should win a higher `@priority(…)`
+  `Upper` and `TypeWord` both match "Type": `Upper` wins here, being declared first, where logos takes `TypeWord` (priority 8 over 2): declare it first, or give `Upper` a higher `@priority(…)`
 ```
 
 `@priority(n)` on a variant is logos's `priority = n`. It is read only by the
@@ -256,12 +267,15 @@ is not quietly made virtual.
 
 ```idris
 @derive(Lexer, PartialEq, Debug)
-@pub data Token
+@pub
+data Token
   = @regex("[a-z]+") Ident String
   | @token("\"") Quote
   | @virtual Hole Int Int
-``` `--` comments are passed over. String
-literals take `\\`, `\"`, `\n`, `\t`, `\r`, `\0`, `\xNN` and `\u{…}`.
+```
+
+`--` comments are passed over. String literals take `\\`, `\"`, `\n`, `\t`,
+`\r`, `\0`, `\xNN` and `\u{…}`.
 
 A pattern is bytes, not characters: classes, `.`, `*`, `+`, `?`, `|`,
 groups, `\d \w \s` and their negations, and `\xNN` for a single byte, which is
@@ -286,7 +300,8 @@ machinery's is `parseUtf8`.
 ```idris
 @derive(Lexer, PartialEq, Debug)
 @utf8
-@pub data Quoted
+@pub
+data Quoted
   = @regex("'[^'\\\\\n]'") Char String
   | @regex("[ ]+") @skip Space
 ```
@@ -382,7 +397,7 @@ prints its tokens; `idyll test` checks it.
 
 `Bench/` is the same grammar written four times — twice through the generator
 (with and without text), once as the engine as it was, and once in Rust for
-logos — over one corpus, plus the run-time lexer. `./bench/run.sh` runs the
+logos — over one corpus, plus the run-time lexer. `./Bench/run.sh` runs the
 lot and prints the table above.
 
 ## Licence
