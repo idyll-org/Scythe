@@ -419,7 +419,7 @@ writtenWith (Options entries runtime) name skips variants d =
     " states, ",
     sh wide,
     " classes.\n",
-    S.concatAll (V.toList (V.map (\s -> stateFun t d slots packed s) (V.range 0 (dfaStates d)))),
+    V.range 0 (dfaStates d) |> V.map (\s -> stateFun t d slots packed s) |> V.toList |> S.concatAll,
     only makes (S.concatAll #[
       "-- Whether a match of this number is one to leave out: a variant written\n",
       "-- `@skip`, or one of the type's own skipped patterns.\n",
