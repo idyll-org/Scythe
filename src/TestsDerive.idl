@@ -5,19 +5,20 @@ use Std.Test (assertEq, assertTrue)
 use Std.Collections.Vector as V
 use Std.String as S
 use Std.Elab (Data, Decl, Ctor, Attr, Lit, Term, Failure)
-use Std.Elab.Data.*
-use Std.Elab.Decl.*
-use Std.Elab.Ctor.*
-use Std.Elab.Attr.*
-use Std.Elab.Term.*
-use Std.Elab.Name.*
-use Std.Elab.Failure.*
-use Std.Elab.Visibility.*
+use Elab.Data.*
+use Elab.Decl.*
+use Elab.Ctor.*
+use Elab.Attr.*
+use Elab.Term.*
+use Elab.Name.*
+use Elab.Failure.*
+use Elab.Visibility.*
 use Std.Elab as E
 use Scythe.Automaton (compile)
 use Scythe.Decl (tokenize, declaration)
 use Scythe.Gen (patterns, written)
 use Scythe.Derive (deriveLexer)
+use Std.Elab as Elab
 
 attr : String -> String -> Attr
 attr name s = Attr name (E.Lit.Str s :: Nil)

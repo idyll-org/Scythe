@@ -34,18 +34,19 @@ use Std.Collections.Vector (Vector)
 use Std.Collections.List as L
 use Std.String as S
 use Std.Elab (Data, Decl, Elab, Ctor, Attr, Lit, Term, Visibility)
-use Std.Elab.Decl.*
-use Std.Elab.Attr.*
-use Std.Elab.Ctor.*
-use Std.Elab.Term.*
-use Std.Elab.Name.*
-use Std.Elab.Visibility.*
+use SE.Decl.*
+use SE.Attr.*
+use SE.Ctor.*
+use SE.Term.*
+use SE.Name.*
+use SE.Visibility.*
 use Std.Elab as E
 use Scythe.Decl (TokenTree)
 use Scythe.Decl.TokenTree.*
 use Scythe.Automaton (compile)
 use Scythe.Regex (Re)
 use Scythe.Gen (Options, patternsWith, patternOfWith, readerFor, virtualOf, strictly, optionsOf, writtenWith)
+use Std.Elab as SE
 
 @pub
 @derive_macro(Lexer)
