@@ -29,6 +29,7 @@ use Std.Bool (not)
 data TokenTree = Word String | Punct String | Str String | Group (Vector TokenTree)
 
 use TokenTree.*
+use Std.Bytes (bytesToString, stringToBytes)
 
 -- --- looking at token trees ----------------------------------------------------
 
@@ -145,7 +146,7 @@ bytesText : Vector Int -> String
 bytesText bytes = bytesToStringV (V.map toUInt8 bytes)
 
 bytesToStringV : Vector UInt8 -> String
-bytesToStringV v = Std.Bytes.bytesToString (V.toArray v)
+bytesToStringV v = bytesToString (V.toArray v)
 
 -- A string literal's bytes, after its opening quote: answers them, unescaped,
 -- and where the literal ended.
@@ -311,7 +312,7 @@ attributeInt ts name =
           Just inner ->
             case V.toList inner of
               (Word w :: Nil) ->
-                if V.all isDigit (V.map toInt (V.fromArray (Std.Bytes.stringToBytes w)))
+                if V.all isDigit (V.map toInt (V.fromArray (stringToBytes w)))
                   then Just (digitsValue w)
                   else acc
               _ -> acc
@@ -321,8 +322,7 @@ attributeInt ts name =
     (V.range 1 (V.len ts))
 
 digitsValue : String -> Int
-digitsValue w =
-  w |> Std.Bytes.stringToBytes |> V.fromArray |> V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0
+digitsValue w = w |> stringToBytes |> V.fromArray |> V.foldl (\acc b -> acc * 10 + (toInt b - 48)) 0
 
 -- The string inside `( "…" )`.
 literalIn : TokenTree -> Maybe String
