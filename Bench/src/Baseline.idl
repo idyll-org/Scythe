@@ -15,7 +15,7 @@ use Std.String as S
 use Std.Sort as Sort
 use Std.Sort (sort)
 use Std.Bool (not)
-use Std.Bytes (stringToBytes)
+use Std.Bytes as Bytes
 use Scythe.Regex (Re, parse)
 use Scythe.Regex.Re.*
 
@@ -241,7 +241,7 @@ oldLongestFrom d bytes at = walk d bytes at 0 (0 - 1) at
 
 @pub
 oldBytesOf : String -> Vector Int
-oldBytesOf input = V.map toInt (V.fromArray (stringToBytes input))
+oldBytesOf input = V.map toInt (V.fromArray (Bytes.fromString input))
 
 @terminating
 walk : ODfa -> Vector Int -> Int -> Int -> Int -> Int -> (Int, Int)

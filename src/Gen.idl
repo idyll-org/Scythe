@@ -44,6 +44,8 @@
 -- uses of Scythe is `Scythe.Scan`'s alone, and `@runtime("…")` names another
 -- module in its place; `@entry("…")` chooses the entry points (`Options`).
 
+use Std.Char as C
+use Std.Collections.Array as Array
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
@@ -394,7 +396,7 @@ writtenWith (Options entries runtime) name skips variants d =
       count = V.len variants
       sh = showInt
       tables = t ++ "Classes " ++ t ++ "Loops input"
-      to = "(if end < stringByteLength input then end else stringByteLength input)"
+      to = "(if end < S.byteLength input then end else S.byteLength input)"
   in S.concatAll #[
     "-- A byte's class: bytes no pattern tells apart share one",
     (if packed then ".\n" else ", in two bytes of seven bits each.\n"),
@@ -577,7 +579,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "Stream ",
       tables,
-      " (stringByteLength input) 0\n\n"
+      " (S.byteLength input) 0\n\n"
     ]),
     only (wants "lexAll") (S.concatAll #[
       "-- Every token in `input` at once, or where it stopped making sense.\n",
@@ -595,7 +597,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "Go ",
       tables,
-      " (stringByteLength input) 0 ",
+      " (S.byteLength input) 0 ",
       rt,
       "noTokens\n\n"
     ]),
@@ -616,7 +618,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "Fold f ",
       tables,
-      " (stringByteLength input) 0 acc\n\n"
+      " (S.byteLength input) 0 acc\n\n"
     ]),
     only (wants "next") (S.concatAll #[
       "-- The token at byte `at` of `input`, past any skipped: logos's `Lexer::next`,\n",
@@ -637,7 +639,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "Next ",
       tables,
-      " (stringByteLength input) at\n\n"
+      " (S.byteLength input) at\n\n"
     ]),
     only (wants "reach") (S.concatAll #[
       "-- How far the machine reads from byte `at`: to the end of the longest match,\n",
@@ -653,7 +655,7 @@ writtenWith (Options entries runtime) name skips variants d =
       t,
       "S0 ",
       tables,
-      " (stringByteLength input) at 0 / 65536\n\n"
+      " (S.byteLength input) at 0 / 65536\n\n"
     ]),
     only (wants "nextBefore") (S.concatAll #[
       "-- `next",
@@ -721,7 +723,7 @@ slotStep d (slots, next) s
   | otherwise = (V.pushBack slots (0 - 1), next)
 
 loops : Array Int -> Int -> Int -> Bool
-loops trans wide s = V.any (\c -> arrayGetOr (0 - 1) trans (s * wide + c) == s) (V.range 0 wide)
+loops trans wide s = V.any (\c -> Array.getOr (0 - 1) trans (s * wide + c) == s) (V.range 0 wide)
 
 -- The loop tables, 256 bytes each, one after another.
 loopTable : Dfa -> Vector Int -> Vector Int
@@ -735,11 +737,11 @@ loopByte : Dfa -> Vector Int -> Int -> Int -> Int
 loopByte d slots tbl b =
   let wide = dfaClasses d
       trans = dfaTrans d
-      cls = arrayGetOr 0 (dfaClassOf d) b
+      cls = Array.getOr 0 (dfaClassOf d) b
   in V.foldl
     (\acc s ->
       let slot = V.getOr (0 - 1) slots s
-      in if slot >= 0 and slot / 7 == tbl and arrayGetOr (0 - 1) trans (s * wide + cls) == s
+      in if slot >= 0 and slot / 7 == tbl and Array.getOr (0 - 1) trans (s * wide + cls) == s
         then acc + pow2 (slot % 7)
         else acc)
     0
@@ -755,7 +757,7 @@ pow2 k
 -- on its loop bytes, if it has any; and otherwise dispatches on the class.
 stateFun : String -> Dfa -> Vector Int -> Bool -> Int -> String
 stateFun t d slots packed s =
-  let accept = arrayGetOr (0 - 1) (dfaAccepts d) s
+  let accept = Array.getOr (0 - 1) (dfaAccepts d) s
       slot = V.getOr (0 - 1) slots s
       me = t ++ "S" ++ showInt s
       -- A state that does not accept notes where it is, while nothing has matched
@@ -767,13 +769,13 @@ stateFun t d slots packed s =
           else "if best % 65536 == 0 then i * 65536 else best"
       klass =
         if packed
-          then "stringByteAt c b"
-          else "stringByteAt c (2 * b) * 128 + stringByteAt c (2 * b + 1)"
+          then "S.byteOrStop c b"
+          else "S.byteOrStop c (2 * b) * 128 + S.byteOrStop c (2 * b + 1)"
       body = dispatch t d s klass
       loop =
         if slot < 0
           then body
-          else "if Std.Num.Bits.bitAnd (stringByteAt l (" ++ showInt (256 * (slot / 7)) ++ " + b)) " ++ showInt (pow2 (slot % 7)) ++ " != 0\n"
+          else "if Std.Num.Bits.bitAnd (S.byteOrStop l (" ++ showInt (256 * (slot / 7)) ++ " + b)) " ++ showInt (pow2 (slot % 7)) ++ " != 0\n"
             ++ "        then " ++ me ++ " c l input n (i + 1) here\n        else " ++ body
   in S.concatAll #[
     "@terminating\n",
@@ -787,7 +789,7 @@ stateFun t d slots packed s =
     noted,
     "\n",
     "  in if i >= n\n    then here\n",
-    "    else let b = stringByteAt input i\n",
+    "    else let b = S.byteOrStop input i\n",
     "      in ",
     loop,
     "\n\n"
@@ -801,7 +803,7 @@ dispatch t d s klass =
       targets =
         V.foldl
           (\acc c ->
-            let to = arrayGetOr (0 - 1) trans (s * wide + c)
+            let to = Array.getOr (0 - 1) trans (s * wide + c)
             in if to < 0 or to == s or V.elem to acc then acc else V.pushBack acc to)
           V.empty
           (V.range 0 wide)
@@ -811,7 +813,7 @@ dispatch t d s klass =
 
 armTo : String -> Int -> Int -> Array Int -> Int -> String
 armTo t s wide trans to =
-  let cs = V.filter (\c -> arrayGetOr (0 - 1) trans (s * wide + c) == to) (V.range 0 wide)
+  let cs = V.filter (\c -> Array.getOr (0 - 1) trans (s * wide + c) == to) (V.range 0 wide)
       test = cs |> V.map (\c -> "k == " ++ showInt c) |> V.toList |> S.join " or "
   in "if " ++ test ++ " then " ++ t ++ "S" ++ showInt to ++ " c l input n (i + 1) here"
 
@@ -836,7 +838,7 @@ build : String -> Vector TokenTree -> String
 build name v =
   let ctor = ctorOf v
   in if takesText v
-    then "(" ++ name ++ "." ++ ctor ++ " (stringSlice input at upto))"
+    then "(" ++ name ++ "." ++ ctor ++ " (S.slice input at upto))"
     else name ++ "." ++ ctor
 
 -- --- writing the tables out ----------------------------------------------------
@@ -854,7 +856,7 @@ literalByte b
   | otherwise = "\\x" ++ hexDigit (b / 16) ++ hexDigit (b % 16)
 
 charText : Int -> String
-charText b = S.fromChars (charFromCode b :: Nil)
+charText b = S.fromChars (C.fromCode b :: Nil)
 
 hexDigit : Int -> String
 hexDigit n = S.slice "0123456789ABCDEF" n (n + 1)
