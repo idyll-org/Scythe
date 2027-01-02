@@ -129,7 +129,7 @@ pad n s
 report : String -> Int -> Int -> () ! Eff
 report name bytes nanos =
   let perSecond = bytes * 1000000000 / (if nanos > 0 then nanos else 1)
-  in putStrLn (pad 22 name ++ pad 12 (showInt (nanos / 1000) ++ " us") ++ pad 14 (showInt (perSecond / 1000) ++ " KB/s"))
+  in println (pad 22 name ++ pad 12 (showInt (nanos / 1000) ++ " us") ++ pad 14 (showInt (perSecond / 1000) ++ " KB/s"))
 
 run : String -> Int -> Int -> (() -> Int ! Eff) -> () ! Eff
 run name bytes reps act = report name bytes (bestOf reps (0 - 1) act)
@@ -151,21 +151,21 @@ main u =
   let text = corpus ()
       bytes = S.byteLength text
   in if bytes == 0
-    then putStrLn "corpus.calc is not where this expects it: run `idyll run --release` from `Bench/`."
+    then println "corpus.calc is not where this expects it: run `idyll run --release` from `Bench/`."
     else case lexer kinds of
-      Err why -> putStrLn why
+      Err why -> println why
       Ok runtime ->
         let table = oldTable ()
             tokens = countOf (lexTokenAll text)
             _ =
-              putStrLn ("corpus.calc: " ++ showInt bytes ++ " bytes, " ++ showInt tokens ++ " tokens")
+              println ("corpus.calc: " ++ showInt bytes ++ " bytes, " ++ showInt tokens ++ " tokens")
             -- Lexers that disagree about how many tokens are in the file are not
             -- lexing the same thing, and no number below would mean anything.
             agree =
               countOf (oldLex table text) == tokens and countOf (lexKindAll text) == tokens and countOf (lexAll runtime text) == tokens
-            _ = putStrLn ("all four agree on the count: " ++ (if agree then "True" else "False"))
-            _ = putStrLn ""
-            _ = putStrLn (pad 22 "lexer" ++ pad 12 "best" ++ pad 14 "throughput")
+            _ = println ("all four agree on the count: " ++ (if agree then "True" else "False"))
+            _ = println ""
+            _ = println (pad 22 "lexer" ++ pad 12 "best" ++ pad 14 "throughput")
             _ = run "before" bytes 3 (\v -> countOf (oldLex table text))
             _ = run "after" bytes 5 (\v -> countOf (lexTokenAll text))
             _ = run "after, kinds only" bytes 5 (\v -> countOf (lexKindAll text))
