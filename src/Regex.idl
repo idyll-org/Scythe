@@ -20,9 +20,9 @@
 
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
-use Std.Bytes (stringToBytes)
+use Std.Bytes as Bytes
 use Std.Bool (not)
-use Std.Sort (sortOn)
+use Std.Sort as Sort
 
 @pub
 @derive(PartialEq, Debug)
@@ -58,7 +58,7 @@ parseUtf8 pattern = parseIn True pattern
 -- `pattern` over characters (`u`) or bytes.
 parseIn : Bool -> String -> Result String Re
 parseIn u pattern =
-  let bytes = V.map toInt (V.fromArray (stringToBytes pattern))
+  let bytes = V.map toInt (V.fromArray (Bytes.fromString pattern))
   in case alternation u bytes 0 of
     Err e -> Err e
     Ok (re, at) -> if at == V.len bytes then Ok re else Err "a `)` with no `(` before it"
@@ -285,7 +285,7 @@ classOf u negated ranges
   | not u or (not negated and V.all (\r -> highOf r < 128) ranges) = Class negated ranges
   | otherwise =
     utf8Of (if negated
-      then codeGaps (sortOn lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
+      then codeGaps (Sort.byKey lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
       else ranges)
 
 -- Every character in `ranges` of code points, as a pattern over its bytes.

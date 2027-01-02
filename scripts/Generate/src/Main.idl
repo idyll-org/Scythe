@@ -15,7 +15,7 @@ main u =
             Ok out ->
               case writeString to out of
                 Err why -> fail2 ("cannot write " ++ to ++ ": " ++ why)
-                Ok _ -> putStrLn ("wrote " ++ to)
+                Ok _ -> println ("wrote " ++ to)
     _ -> fail2 "usage: generate DECLARATION OUTPUT"
 
 arg : Int -> Maybe String ! Eff
@@ -28,4 +28,4 @@ nth i (x :: rest)
   | otherwise = nth (i - 1) rest
 
 fail2 : String -> () ! Eff
-fail2 msg = let _ = putErr (msg ++ "\n") in exit 1
+fail2 msg = let _ = writeError (msg ++ "\n") in exit 1

@@ -21,8 +21,8 @@ main u =
   let input = "let rate = 2.5 * (x + 40) -- how much\n" in Stream.forEach printed (lexToken input)
 
 printed : Result Error (Lexed Token) -> () ! Eff
-printed (Ok t) = putStrLn "${token t:?}"
-printed (Err e) = putStrLn ("stopped at byte " ++ showInt (errorAt e))
+printed (Ok t) = println "${token t:?}"
+printed (Err e) = println ("stopped at byte " ++ showInt (errorAt e))
 
 -- --- tests -------------------------------------------------------------------
 

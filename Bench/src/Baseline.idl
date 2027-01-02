@@ -12,9 +12,10 @@ use Std.Collections.Vector (Vector)
 use Std.Collections.HashMap as M
 use Std.Collections.HashMap (HashMap)
 use Std.String as S
-use Std.Sort (sort, sortOn)
+use Std.Sort as Sort
+use Std.Sort (sort)
 use Std.Bool (not)
-use Std.Bytes (stringToBytes)
+use Std.Bytes as Bytes
 use Scythe.Regex (Re, parse)
 use Scythe.Regex.Re.*
 
@@ -92,7 +93,7 @@ buildBranch from out m r =
 -- The ranges 0..255 leaves out.
 @pub
 complement : Vector (Int, Int) -> Vector (Int, Int)
-complement ranges = gaps (sortOn lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
+complement ranges = gaps (Sort.byKey lowOf Std.Num.Int.compare (V.toList ranges)) 0 V.empty
 
 lowOf : (Int, Int) -> Int
 lowOf (lo, _) = lo
@@ -240,7 +241,7 @@ oldLongestFrom d bytes at = walk d bytes at 0 (0 - 1) at
 
 @pub
 oldBytesOf : String -> Vector Int
-oldBytesOf input = V.map toInt (V.fromArray (stringToBytes input))
+oldBytesOf input = V.map toInt (V.fromArray (Bytes.fromString input))
 
 @terminating
 walk : ODfa -> Vector Int -> Int -> Int -> Int -> Int -> (Int, Int)
